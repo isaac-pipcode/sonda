@@ -48,3 +48,17 @@ def test_publico_divergente_e_sinalizado_e_nao_corrigido():
     assert not o["B2"]["publico_verificar"]
     assert not o["B3"]["publico_verificar"]                                   # abaixo do limiar de 10 mil
     assert r["totais"]["publico_a_verificar"] == 1
+
+
+def test_alcance_por_uf_conta_obras_brasileiras_do_periodo():
+    mun = [
+        ("B1", 2018, "SP", "SAO PAULO", 100.0), ("B1", 2018, "RO", "PORTO VELHO", 5.0),
+        ("B2", 2019, "SP", "SAO PAULO", 50.0), ("B2", 2019, "RO", "VILHENA", 0.0),   # sem público: não chegou
+        ("B3", 2015, "RO", "PORTO VELHO", 9.0),                                      # estreou antes: fora
+        ("E1", 2019, "RO", "PORTO VELHO", 900.0),                                    # estrangeiro: fora
+    ]
+    r = circulacao.alcance(mun, 2017, 2025)
+    assert r["filmes"] == 2
+    uf = {x["uf"]: x for x in r["ufs"]}
+    assert uf["SP"]["filmes"] == 2 and uf["SP"]["parte"] == 100.0
+    assert uf["RO"]["filmes"] == 1 and uf["RO"]["parte"] == 50.0

@@ -973,6 +973,89 @@ function MapaUF({ titulo, subtitulo, ufs, ufSel, aoSel, texto, cor, legenda }) {
   );
 }
 
+// ——— Onde: barras divergentes (fomento − salas) e alcance dos filmes por UF ———
+const COR_MENOS = "#e34948"; // polo oposto ao azul (par divergente validado azul ↔ vermelho)
+
+function BarrasUF({ titulo, sub, linhas, valor, rotulo, cor, corSel = S.sinal, sel, aoSel, min, max, legenda, notas, rotuloEixo }) {
+  const W = 560, lh = 20, E = 40, D = 64, T = 4, B = 40, H = T + linhas.length * lh + B;
+  const x = (v) => E + ((v - min) / (max - min)) * (W - E - D);
+  const passo = (max - min) / 4;
+  const ticks = Array.from({ length: 5 }, (_, i) => Math.round((min + i * passo) * 10) / 10);
+  const lido = linhas.find((r) => r.uf === sel);
+  return (
+    <section style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+      <h2 style={{ margin: 0, fontSize: 21, fontWeight: 700, lineHeight: 1.25 }}>{titulo}</h2>
+      {sub && <p style={{ margin: 0, fontSize: 14.5, color: S.mudo }}>{sub}</p>}
+      {lido && <p aria-live="polite" style={{ margin: 0, fontSize: 14.5 }}><strong>{lido.uf}</strong>: {rotulo(lido)}</p>}
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${titulo}. Destaque: ${sel}.`} style={{ width: "100%", height: "auto", display: "block" }}>
+        {ticks.map((v) => (
+          <g key={v}>
+            <line x1={x(v)} x2={x(v)} y1={T} y2={H - B + 4} stroke={v === 0 ? S.hachura : S.linha} strokeWidth={v === 0 ? 1.5 : 1} />
+            <text x={x(v)} y={H - B + 18} textAnchor="middle" fontFamily={FONTE_NUM} fontSize="12" fill={S.mudo}>{v > 0 && min < 0 ? "+" : ""}{fmtNum(v, 0)}</text>
+          </g>
+        ))}
+        {rotuloEixo && <text x={(E + W - D) / 2} y={H - 1} textAnchor="middle" fontFamily={FONTE_UI} fontSize="12.5" fill={S.mudo}>{rotuloEixo}</text>}
+        {linhas.map((r, i) => {
+          const v = valor(r), on = r.uf === sel, y = T + i * lh;
+          const x0 = x(Math.max(min, 0)), x1 = x(v);
+          return (
+            <g key={r.uf} onClick={() => aoSel(r.uf)} onMouseEnter={() => aoSel(r.uf)} style={{ cursor: "pointer" }}>
+              <rect x={0} y={y} width={W} height={lh} fill={on ? S.painel : "transparent"} />
+              <text x={E - 8} y={y + 14} textAnchor="end" fontFamily={FONTE_NUM} fontSize="12" fontWeight={on ? 700 : 400} fill={on ? S.tinta : S.mudo}>{r.uf}</text>
+              <rect x={Math.min(x0, x1)} y={y + 3} width={Math.max(2, Math.abs(x1 - x0))} height={lh - 6} rx="2" fill={on ? corSel : cor(r)} fillOpacity={on ? 1 : 0.8} />
+              {(on || i === 0 || i === linhas.length - 1) && (
+                <text x={v >= 0 ? x1 + 6 : x1 - 6} y={y + 14} textAnchor={v >= 0 ? "start" : "end"} fontFamily={FONTE_UI} fontSize="12.5" fontWeight="700" fill={S.tinta}>
+                  {min < 0 && v > 0 ? "+" : ""}{fmtNum(v, 1)}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+      {legenda && <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", fontSize: 13.5, color: S.mudo }}>{legenda}</div>}
+      <Notas rotulo="Como ler" itens={notas} />
+    </section>
+  );
+}
+
+function DiferencaFomentoSalas({ ufs, sel, aoSel }) {
+  const linhas = ufs.filter((u) => u.parte_fomento != null && u.parte_salas != null)
+    .map((u) => ({ ...u, uf: u.sigla, dif: u.parte_fomento - u.parte_salas })).sort((a, b) => b.dif - a.dif);
+  if (!linhas.length) return null;
+  const topo = linhas[0], m = Math.ceil(Math.max(...linhas.map((r) => Math.abs(r.dif))) / 5) * 5;
+  const sw = (c, t) => <span key={t} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: 2, background: c, display: "inline-block" }} />{t}</span>;
+  return (
+    <BarrasUF titulo={<>{topo.uf} recebe <span style={{ color: S.sinalTxt }}>{fmtNum(topo.dif, 1)} pontos</span> a mais do fomento do que tem das salas</>}
+      linhas={linhas} valor={(r) => r.dif} min={-m} max={m} sel={sel} aoSel={aoSel}
+      cor={(r) => (r.dif >= 0 ? SERIE.fsa : COR_MENOS)} corSel={S.tinta} rotuloEixo="pontos percentuais"
+      rotulo={(r) => `${fmtNum(r.parte_fomento, 1)}% do fomento e ${fmtNum(r.parte_salas, 1)}% das salas: ${r.dif > 0 ? "+" : ""}${fmtNum(r.dif, 1)} pontos`}
+      legenda={[sw(SERIE.fsa, "mais fomento que salas"), sw(COR_MENOS, "mais salas que fomento")]}
+      notas={["Parte do fomento do FSA (2009–2024) menos parte das salas do país, em pontos percentuais.",
+        "Zero significa que a UF recebe do fomento a mesma parte que tem das salas.",
+        "UF do fomento é a sede da produtora proponente, não o local da filmagem."]} />
+  );
+}
+
+// preposição com o nome de cada UF: "ao Rio de Janeiro", "à Bahia", "a São Paulo".
+const PREP_UF = {
+  AC: "ao", AP: "ao", AM: "ao", CE: "ao", DF: "ao", ES: "ao", MA: "ao", MT: "ao", MS: "ao", PA: "ao", PR: "ao",
+  PI: "ao", RJ: "ao", RN: "ao", RS: "ao", TO: "ao", BA: "à", PB: "à",
+};
+
+function AlcancePorUF({ alcance, nomes, sel, aoSel }) {
+  if (!alcance?.ufs?.length) return null;
+  const linhas = alcance.ufs, topo = linhas[0], lido = linhas.find((r) => r.uf === sel) || linhas[linhas.length - 1];
+  const nome = (uf) => `${PREP_UF[uf] || "a"} ${nomes[uf] || uf}`;
+  return (
+    <BarrasUF titulo={<>{lido.uf === topo.uf ? "" : "Só "}<span style={{ color: S.sinalTxt }}>{fmtNum(lido.parte, 1)}%</span> dos filmes brasileiros lançados de {alcance.de} a {alcance.ate} chegaram {nome(lido.uf)}{lido.uf === topo.uf ? "" : `; ${nome(topo.uf)}, ${fmtNum(topo.parte, 0)}%`}</>}
+      linhas={linhas} valor={(r) => r.parte} min={0} max={100} sel={sel} aoSel={aoSel}
+      cor={() => SERIE.fsa} rotuloEixo={`% dos ${fmtNum(alcance.filmes, 0)} filmes`}
+      rotulo={(r) => `${fmtNum(r.filmes, 0)} de ${fmtNum(alcance.filmes, 0)} filmes (${fmtNum(r.parte, 1)}%)`}
+      notas={[`Obras brasileiras com primeira exibição entre ${alcance.de} e ${alcance.ate} nos relatórios diários de bilheteria (RIDAB).`,
+        "Uma obra chegou à UF se teve ao menos uma sessão com público lá; não mede quanto tempo ficou em cartaz."]} />
+  );
+}
+
 function Territorio() {
   const [moeda, setMoeda] = useState("real");
   const [uf, setUf] = useState("RJ");
@@ -984,8 +1067,6 @@ function Territorio() {
   const ressalvas = d?.ressalvas || [];
   const unidade = d?.unidade || "";
 
-  const X = (v) => 48 + (v / 35) * 380;
-  const Y = (v) => 388 - (v / 35) * 376;
   const linhaDl = (rotulo, valor) => (
     <React.Fragment key={rotulo}>
       <dt style={{ color: S.tinta, fontSize: 15 }}>{rotulo}</dt>
@@ -1047,33 +1128,16 @@ function Territorio() {
                 )}
               </div>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, lineHeight: 1.3 }}>
-                  Parte das salas × parte do fomento<br /><span style={{ color: S.mudo, fontWeight: 400, fontSize: 14.5 }}>acima da diagonal: mais fomento que salas</span>
-                </h2>
-                <svg viewBox="0 0 440 420" role="img" aria-label="Dispersão da parte das salas do país (eixo horizontal) contra a parte do fomento (eixo vertical), por UF." style={{ width: "100%", maxWidth: 440, height: "auto", display: "block" }}>
-                  <g stroke={S.linha} strokeWidth="1">
-                    {[0, 10, 20, 30].map((v) => <line key={`h${v}`} x1="48" y1={Y(v)} x2="428" y2={Y(v)} />)}
-                    {[10, 20, 30].map((v) => <line key={`v${v}`} x1={X(v)} y1="12" x2={X(v)} y2="388" />)}
-                  </g>
-                  <line x1="48" y1="388" x2="428" y2="12" stroke={S.sonar} strokeWidth="2" strokeDasharray="6 5" />
-                  <g fontFamily="'IBM Plex Mono',monospace" fontSize="12" fill={S.mudo}>
-                    {[0, 10, 20, 30].map((v) => <text key={`ty${v}`} x="40" y={Y(v) + 4} textAnchor="end">{v === 0 ? "0" : `${v}%`}</text>)}
-                    {[0, 10, 20, 30].map((v) => <text key={`tx${v}`} x={X(v)} y="408" textAnchor="middle">{v === 0 ? "0" : `${v}%`}</text>)}
-                  </g>
-                  {ufs.map((u) => (
-                    <circle key={u.sigla} cx={X(u.parte_salas)} cy={Y(u.parte_fomento)} r={u.sigla === sel.sigla ? 9 : 6} fill={u.sigla === sel.sigla ? S.sinal : S.tinta} stroke={S.papel} strokeWidth="2"
-                      onMouseEnter={() => setUf(u.sigla)} onClick={() => setUf(u.sigla)} style={{ cursor: "pointer" }} />
-                  ))}
-                  {ufs.filter((u) => u.sigla === sel.sigla || conc?.ufs.includes(u.sigla)).map((u) => (
-                    <text key={`l${u.sigla}`} x={X(u.parte_salas) + 11} y={Y(u.parte_fomento) - 8} fontFamily="'IBM Plex Mono',monospace" fontSize="13" fontWeight="600" fill={u.sigla === sel.sigla ? S.sinalTxt : S.tinta}>{u.sigla}</text>
-                  ))}
-                </svg>
-              </div>
             </div>
           </section>
         )}
 
+        {sel && (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(460px, 100%), 1fr))", gap: "32px 48px", alignItems: "start", borderTop: `1px solid ${S.linha}`, paddingTop: 24 }}>
+            <DiferencaFomentoSalas ufs={ufs} sel={sel.sigla} aoSel={setUf} />
+            <AlcancePorUF alcance={d?.alcance} nomes={Object.fromEntries(ufs.map((u) => [u.sigla, u.nome]))} sel={sel.sigla} aoSel={setUf} />
+          </div>
+        )}
         <Notas itens={ressalvas} />
       </Estado>
     </div>

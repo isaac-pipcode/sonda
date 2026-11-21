@@ -370,7 +370,19 @@ def territorio(moeda: str = "real"):
         raise HTTPException(422, str(e))
     except duckdb.IOException as e:
         raise HTTPException(502, f"RIDAB indisponível ({type(e).__name__}); verifique a rede")
-    prov = [fsa.proveniencia_base(), ridab.proveniencia_base(["deflator_ipca"])]
+    tabelas = ["deflator_ipca"]
+    # alcance dos filmes por UF (relatórios diários): sem RIDAB, sai nulo e a ressalva o diz.
+    try:
+        res["alcance"] = circ_mod.alcance_por_uf()
+        tabelas.append(circ_mod.TABELAS[0])
+        res["ressalvas"].append(
+            f"Alcance: obras brasileiras com primeira exibição entre {res['alcance']['de']} e {res['alcance']['ate']} "
+            "nos relatórios diários de bilheteria (RIDAB); conta a UF onde a obra teve ao menos uma sessão com público, "
+            "não por quanto tempo ficou em cartaz.")
+    except duckdb.IOException:
+        res["alcance"] = None
+        res["ressalvas"].append("O RIDAB não respondeu: o alcance dos filmes por UF está vazio nesta consulta.")
+    prov = [fsa.proveniencia_base(), ridab.proveniencia_base(tabelas)]
     return envelope(res, proveniencia=prov, avisos=res["ressalvas"])
 
 
