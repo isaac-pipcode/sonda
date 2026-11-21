@@ -488,8 +488,15 @@ const curtoNum = (v) => {
   return fmtNum(v, 0);
 };
 
+const mediana = (vs) => {
+  const s = [...vs].sort((a, b) => a - b), m = Math.floor(s.length / 2);
+  return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null;
+};
+
+// Dispersão com as duas medianas: o quadrante "x abaixo, y acima" é o destaque; o resto é contexto.
 function Dispersao({ linhas, x, y, log, sel, aoSel }) {
-  const W = 760, H = 420, E = 64, B = 44, T = 12, D = 14;
+  const W = 760, H = 420, E = 64, B = 44, T = 12, D = 30;
+  const [sob, setSob] = useState(null);
   const pts = linhas.filter((o) => o[x] != null && o[y] != null && (!log || (o[x] > 0 && o[y] > 0)));
   const fora = linhas.filter((o) => o[x] != null && o[y] != null).length - pts.length;
   const tr = (v) => (log ? Math.log10(v) : v);
@@ -505,38 +512,134 @@ function Dispersao({ linhas, x, y, log, sel, aoSel }) {
   const py = (v) => H - B - ((tr(v) - y0) / (y1 - y0)) * (H - B - T);
   const ticks = (a, b) => (log ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : [0, 0.25, 0.5, 0.75, 1].map((f) => a + (b - a) * f));
   const rot = (v) => (log ? curtoNum(10 ** v) : fmtNum(v, Math.abs(v) < 10 && v % 1 ? 1 : 0));
+  const pos = (v, a, b, r0, r1) => r0 + ((v - a) / (b - a)) * (r1 - r0);
   const rho = spearman(pts.map((o) => o[x]), pts.map((o) => o[y]));
+  const mx = mediana(pts.map((o) => o[x])), my = mediana(pts.map((o) => o[y]));
+  const noQuadrante = (o) => mx != null && o[x] < mx && o[y] > my;
+  const nQ = pts.filter(noQuadrante).length;
+  const marcados = pts.map((o) => ({ o, cx: px(o[x]), cy: py(o[y]), q: noQuadrante(o) }));
+  const aoMover = (e) => {
+    const r = e.currentTarget.getBoundingClientRect(), k = W / r.width;
+    const mxp = (e.clientX - r.left) * k, myp = (e.clientY - r.top) * k;
+    let melhor = null, dist = 900;                      // raio de ~30 unidades: não exige mira exata
+    marcados.forEach((m) => { const d = (m.cx - mxp) ** 2 + (m.cy - myp) ** 2; if (d < dist) { dist = d; melhor = m; } });
+    setSob(melhor);
+  };
+  const realce = sob || marcados.find((m) => m.o.cpb === sel);
+  const rx = MEDIDA[x].curto.replace(/ R\$$/, ""), ry = MEDIDA[y].curto.replace(/ R\$$/, "");
   return (
     <figure style={{ margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Dispersão de ${MEDIDA[y].rotulo} contra ${MEDIDA[x].rotulo}, ${pts.length} obras.`} style={{ width: "100%", height: "auto", display: "block" }}>
+      <p style={{ margin: 0, fontSize: 17, fontWeight: 700, lineHeight: 1.3 }}>
+        {mx == null ? "Sem obras com as duas medidas neste recorte." : <><span style={{ color: S.sinalTxt }}>{fmtNum(nQ, 0)}</span> obras têm {rx.toLowerCase()} abaixo da mediana e {ry.toLowerCase()} acima dela</>}
+      </p>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Dispersão de ${MEDIDA[y].rotulo} contra ${MEDIDA[x].rotulo}, ${pts.length} obras, com as medianas; ${nQ} no quadrante de destaque.`}
+        style={{ width: "100%", height: "auto", display: "block", cursor: "crosshair" }}
+        onMouseMove={aoMover} onMouseLeave={() => setSob(null)} onClick={() => sob && aoSel(sob.o.cpb)}>
         {ticks(x0, x1).map((v) => (
           <g key={`x${v}`}>
-            <line x1={E + ((v - x0) / (x1 - x0)) * (W - E - D)} x2={E + ((v - x0) / (x1 - x0)) * (W - E - D)} y1={T} y2={H - B} stroke={S.linha} />
-            <text x={E + ((v - x0) / (x1 - x0)) * (W - E - D)} y={H - B + 18} textAnchor="middle" fontFamily="'IBM Plex Mono',monospace" fontSize="12" fill={S.mudo}>{rot(v)}</text>
+            <line x1={pos(v, x0, x1, E, W - D)} x2={pos(v, x0, x1, E, W - D)} y1={T} y2={H - B} stroke={S.linha} />
+            <text x={pos(v, x0, x1, E, W - D)} y={H - B + 18} textAnchor="middle" fontFamily={FONTE_NUM} fontSize="12" fill={S.mudo}>{rot(v)}</text>
           </g>
         ))}
         {ticks(y0, y1).map((v) => (
           <g key={`y${v}`}>
-            <line x1={E} x2={W - D} y1={H - B - ((v - y0) / (y1 - y0)) * (H - B - T)} y2={H - B - ((v - y0) / (y1 - y0)) * (H - B - T)} stroke={S.linha} />
-            <text x={E - 8} y={H - B - ((v - y0) / (y1 - y0)) * (H - B - T) + 4} textAnchor="end" fontFamily="'IBM Plex Mono',monospace" fontSize="12" fill={S.mudo}>{rot(v)}</text>
+            <line x1={E} x2={W - D} y1={pos(v, y0, y1, H - B, T)} y2={pos(v, y0, y1, H - B, T)} stroke={S.linha} />
+            <text x={E - 8} y={pos(v, y0, y1, H - B, T) + 4} textAnchor="end" fontFamily={FONTE_NUM} fontSize="12" fill={S.mudo}>{rot(v)}</text>
           </g>
         ))}
         <line x1={E} x2={W - D} y1={H - B} y2={H - B} stroke={S.tinta} strokeWidth="1.5" />
-        <line x1={E} x2={E} y1={T} y2={H - B} stroke={S.tinta} strokeWidth="1.5" />
-        <text x={(E + W - D) / 2} y={H - 6} textAnchor="middle" fontSize="13" fill={S.tinta} fontFamily="'Archivo',sans-serif">{MEDIDA[x].rotulo}{log ? " · escala log" : ""}</text>
-        {pts.map((o) => (
-          <circle key={o.cpb} cx={px(o[x])} cy={py(o[y])} r={o.cpb === sel ? 7 : 3.5} fill={o.cpb === sel ? S.sinal : S.tinta} fillOpacity={o.cpb === sel ? 1 : 0.45}
-            stroke={o.cpb === sel ? S.papel : "none"} strokeWidth="2" style={{ cursor: "pointer" }}
-            onMouseEnter={() => aoSel(o.cpb)} onClick={() => aoSel(o.cpb)}>
-            <title>{o.titulo}</title>
-          </circle>
-        ))}
+        <text x={(E + W - D) / 2} y={H - 6} textAnchor="middle" fontSize="13" fill={S.tinta} fontFamily={FONTE_UI}>{MEDIDA[x].rotulo}{log ? " · escala log" : ""}</text>
+        {mx != null && <rect x={E} y={T} width={px(mx) - E} height={py(my) - T} fill={S.sinal} fillOpacity="0.05" />}
+        {marcados.filter((m) => !m.q).map((m) => <circle key={m.o.cpb} cx={m.cx} cy={m.cy} r={3} fill={S.hachura} fillOpacity="0.5" />)}
+        {marcados.filter((m) => m.q).map((m) => <circle key={m.o.cpb} cx={m.cx} cy={m.cy} r={3.6} fill={S.sinal} stroke={S.papel} strokeWidth="1" />)}
+        {mx != null && (
+          <g>
+            <line x1={px(mx)} x2={px(mx)} y1={T} y2={H - B} stroke={S.mudo} strokeWidth="1.2" />
+            <line x1={E} x2={W - D} y1={py(my)} y2={py(my)} stroke={S.mudo} strokeWidth="1.2" />
+            <text x={E + 8} y={T + 16} fontFamily={FONTE_UI} fontSize="13" fontWeight="700" fill={S.sinalTxt}>{rx} abaixo, {ry.toLowerCase()} acima</text>
+            <text x={W - D - 6} y={H - B - 8} textAnchor="end" fontFamily={FONTE_NUM} fontSize="12" fill={S.mudo}>medianas: {curtoNum(mx)} · {curtoNum(my)}</text>
+          </g>
+        )}
+        {realce && (
+          <g pointerEvents="none">
+            <circle cx={realce.cx} cy={realce.cy} r={8} fill="none" stroke={S.tinta} strokeWidth="2" />
+            <text x={realce.cx + (realce.cx > W * 0.7 ? -12 : 12)} y={realce.cy - 10} textAnchor={realce.cx > W * 0.7 ? "end" : "start"}
+              fontFamily={FONTE_UI} fontSize="13" fontWeight="700" fill={S.tinta} stroke={S.papel} strokeWidth="4" paintOrder="stroke">{realce.o.titulo}</text>
+          </g>
+        )}
       </svg>
       <figcaption style={{ fontSize: 14, color: S.mudo, lineHeight: 1.5 }}>
         Vertical: {MEDIDA[y].rotulo}. {fmtNum(pts.length, 0)} obras com as duas medidas{fora > 0 ? ` (${fmtNum(fora, 0)} com valor zero ficam fora da escala log)` : ""}.
         {rho != null && <> Correlação de postos (Spearman): <strong style={{ color: S.tinta }}>{fmtNum(rho, 2)}</strong>. Descreve associação, não causa.</>}
+        {" "}Passe o cursor para ver a obra mais próxima; clique para abrir o detalhe.
       </figcaption>
     </figure>
+  );
+}
+
+// Curva de concentração do público no recorte filtrado: filmes do maior ao menor, parte acumulada do total.
+function Concentracao({ linhas }) {
+  const pubs = linhas.map((o) => o.publico).filter((v) => v != null && v > 0).sort((a, b) => b - a);
+  const [sob, setSob] = useState(null);
+  if (pubs.length < 20) return null;
+  const total = pubs.reduce((s, v) => s + v, 0);
+  const acum = []; let s = 0;
+  pubs.forEach((v) => { s += v; acum.push((s / total) * 100); });
+  const n = pubs.length, top = Math.min(10, n), parteTop = acum[top - 1], med = mediana(pubs);
+  const metade = acum.findIndex((v) => v >= 50) + 1;
+  // eixo dos filmes em escala log: os primeiros (onde está a concentração) ganham espaço.
+  const W = 720, H = 260, E = 44, D = 30, T = 12, B = 34, L = Math.log10(n);
+  const x = (i) => E + (Math.log10(Math.max(1, i)) / L) * (W - E - D), y = (v) => T + (H - T - B) * (1 - v / 100);
+  const pontos = acum.map((v, i) => [i + 1, v]).filter((p, i) => i < 100 || i % Math.ceil(i / 100) === 0 || i === n - 1);
+  const lido = sob ?? top;
+  const kpi = (v, t) => (
+    <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+      <span style={{ fontFamily: FONTE_NUM, fontSize: 28, fontWeight: 600, lineHeight: 1.05 }}>{v}</span>
+      <span style={{ fontSize: 14, color: S.mudo, maxWidth: "26ch" }}>{t}</span>
+    </div>
+  );
+  return (
+    <section aria-labelledby="g-conc" style={{ display: "flex", flexDirection: "column", gap: 12, borderTop: `1px solid ${S.linha}`, paddingTop: 20 }}>
+      <h2 id="g-conc" style={{ margin: 0, fontSize: 21, fontWeight: 700, lineHeight: 1.25 }}>
+        Os {top} maiores filmes do recorte somam <span style={{ color: S.sinalTxt }}>{fmtNum(parteTop, 0)}%</span> do público
+      </h2>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "12px 40px" }}>
+        {kpi(`${fmtNum(metade, 0)}`, `filmes fazem metade do público, de ${fmtNum(n, 0)}`)}
+        {kpi(fmtNum(med, 0), "espectadores: o filme do meio da fila")}
+        {kpi(`${fmtNum((pubs.filter((v) => v < 1000).length / n) * 100, 0)}%`, "dos filmes não passaram de mil espectadores")}
+      </div>
+      <p aria-live="polite" style={{ margin: 0, fontSize: 14.5, color: S.mudo }}>
+        Os {fmtNum(lido, 0)} maiores: {fmtNum(acum[lido - 1], 1)}% do público ({fmtNum(lido / n * 100, 1)}% dos filmes).
+      </p>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Curva de concentração: os ${top} maiores filmes somam ${fmtNum(parteTop, 1)}% do público; ${metade} filmes fazem metade.`}
+        style={{ width: "100%", maxWidth: 820, height: "auto", display: "block", cursor: "crosshair" }}
+        onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); const f = ((e.clientX - r.left) * (W / r.width) - E) / (W - E - D); setSob(Math.min(n, Math.max(1, Math.round(10 ** (Math.max(0, f) * L))))); }}
+        onMouseLeave={() => setSob(null)}>
+        {[0, 25, 50, 75, 100].map((v) => (
+          <g key={v}>
+            <line x1={E} x2={W - D} y1={y(v)} y2={y(v)} stroke={v ? S.linha : S.tinta} strokeWidth={v ? 1 : 1.5} />
+            <text x={E - 8} y={y(v) + 4} textAnchor="end" fontFamily={FONTE_NUM} fontSize="12" fill={S.mudo}>{v}%</text>
+          </g>
+        ))}
+        {[1, 10, 100, 1000, 10000].filter((v) => v <= n).map((v) => (
+          <g key={v}>
+            <line x1={x(v)} x2={x(v)} y1={T} y2={H - B} stroke={S.linha} />
+            <text x={x(v)} y={H - B + 18} textAnchor="middle" fontFamily={FONTE_NUM} fontSize="12" fill={S.mudo}>{fmtNum(v, 0)}</text>
+          </g>
+        ))}
+        <text x={(E + W - D) / 2} y={H - 2} textAnchor="middle" fontFamily={FONTE_UI} fontSize="13" fill={S.tinta}>número de filmes, do maior ao menor público (escala log)</text>
+        <path d={`M${x(1)},${y(0)} ${pontos.map(([i, v]) => `L${x(i)},${y(v)}`).join(" ")} L${x(n)},${y(0)}Z`} fill={SERIE.fsa} fillOpacity="0.1" />
+        <polyline fill="none" stroke={SERIE.fsa} strokeWidth="2.5" strokeLinejoin="round" points={pontos.map(([i, v]) => `${x(i)},${y(v)}`).join(" ")} />
+        <circle cx={x(top)} cy={y(parteTop)} r={5} fill={S.sinal} stroke={S.papel} strokeWidth="2" />
+        <text x={x(top) + 10} y={y(parteTop) + 18} fontFamily={FONTE_UI} fontSize="13" fontWeight="700" fill={S.tinta}>{top} filmes: {fmtNum(parteTop, 0)}%</text>
+        {sob != null && <circle cx={x(sob)} cy={y(acum[sob - 1])} r={4} fill="none" stroke={S.tinta} strokeWidth="2" />}
+      </svg>
+      <Notas rotulo="Como ler" itens={[
+        "Filmes ordenados do maior ao menor público; a curva mostra a parte acumulada do público total.",
+        "O eixo dos filmes está em escala logarítmica: cada marca é dez vezes a anterior.",
+        "Quanto mais a curva sobe à esquerda, mais concentrado é o público. A curva segue os filtros da tela.",
+      ]} />
+    </section>
   );
 }
 
@@ -640,7 +743,7 @@ function PorFilme() {
             <Dispersao linhas={linhas} x={x} y={y} log={log} sel={sel} aoSel={setSel} />
           </div>
           <aside aria-label="Obra selecionada" aria-live="polite" style={{ flex: "1 1 260px", minWidth: 0, borderTop: `4px solid ${S.tinta}`, paddingTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-            {!obraSel && <p style={{ margin: 0, fontSize: 15, color: S.mudo }}>Passe o cursor sobre um ponto ou clique numa linha da tabela para ver a obra.</p>}
+            {!obraSel && <p style={{ margin: 0, fontSize: 15, color: S.mudo }}>Clique num ponto do gráfico ou numa linha da tabela para ver a obra.</p>}
             {obraSel && (
               <>
                 <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, lineHeight: 1.2 }}>{obraSel.titulo}</h2>
@@ -661,7 +764,9 @@ function PorFilme() {
           </aside>
         </section>
 
+        <Concentracao linhas={linhas} />
         <section aria-label="Tabela de obras" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+
           <div style={{ overflowX: "auto" }}>
             <table style={{ borderCollapse: "collapse", width: "100%", minWidth: 1640, fontSize: 14 }}>
               <caption style={{ position: "absolute", left: -9999 }}>Obras, com as medidas de cada base</caption>
