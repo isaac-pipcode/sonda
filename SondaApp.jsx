@@ -807,16 +807,44 @@ function PorFilme() {
 }
 
 // ============ INDICADORES · o fundo: o que entra, o que sai e o que volta ============
-const COR_FONTE = {
-  "Retorno das obras (investimentos)": S.sinal,
-  "Retorno de empréstimos (financiamento)": "#E8A39C",
-  "Restituição de recursos": "#F4D2CE",
-  "Condecine": S.tinta,
-  "Fistel": "#5B6068",
-  "Remuneração de depósitos": "#9AA0A8",
-  "Não aplicação da Lei do Audiovisual": "#C8CCD1",
-  "Outras": "#E3E5E8",
-};
+const OBRAS = "Retorno das obras (investimentos)";
+
+// Grade de 100 quadrados: cada um é 1% das receitas do período; o retorno das obras em destaque.
+function Grade100({ parte, rotulo }) {
+  const L = 22, G = 3, N = 10, W = N * L + (N - 1) * G;
+  return (
+    <svg viewBox={`0 0 ${W} ${W}`} role="img" aria-label={`${fmtNum(parte, 2)} de cada 100 reais: ${rotulo}.`} style={{ width: "100%", maxWidth: 280, height: "auto", display: "block" }}>
+      {Array.from({ length: N * N }, (_, k) => {
+        const x = (k % N) * (L + G), y = Math.floor(k / N) * (L + G);
+        const f = Math.max(0, Math.min(1, parte - k));
+        return (
+          <g key={k}>
+            <rect x={x} y={y} width={L} height={L} fill={CINZA_CONTEXTO} />
+            {f > 0 && <rect x={x} y={y} width={L * f} height={L} fill={S.sinal} />}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function FontesOrdenadas({ totais, total }) {
+  const max = Math.max(1, ...totais.map((f) => f.mi));
+  return (
+    <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 8 }}>
+      {totais.map((f) => {
+        const on = f.fonte === OBRAS;
+        return (
+          <li key={f.fonte} style={{ display: "grid", gridTemplateColumns: "minmax(140px, 260px) 1fr auto", gap: 10, alignItems: "center", fontSize: 14 }}>
+            <span style={{ fontWeight: on ? 700 : 400, lineHeight: 1.25 }}>{f.fonte}</span>
+            <span aria-hidden="true" style={{ display: "block", height: 16, width: `${Math.max(0.4, (f.mi / max) * 100)}%`, background: on ? S.sinal : SERIE.fsa }} />
+            <span style={{ fontFamily: FONTE_NUM, textAlign: "right", whiteSpace: "nowrap", fontWeight: on ? 700 : 400 }}>{fmtNum(f.mi, f.mi < 100 ? 1 : 0)} mi · {fmtNum((f.mi / total) * 100, 1)}%</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 function Fundo() {
   const { env, erro, carregando } = useEnvelope(() => SondaAPI.fundo());
@@ -824,8 +852,8 @@ function Fundo() {
   const linhas = d?.linhas || [];
   const fontes = d?.fontes || [];
   const r = d?.resumo;
-  const max = Math.max(1, ...linhas.map((l) => Math.max(l.receita_total_mi, l.contratado_mi || 0)));
-  const csv = () => baixarCSV("sonda_fsa_receitas.csv", ["ano", "fonte", "valor_R$_mi_correntes"],
+  const parteObras = r?.receita_total_mi ? (r.retorno_obras_mi / r.receita_total_mi) * 100 : null;
+    const csv = () => baixarCSV("sonda_fsa_receitas.csv", ["ano", "fonte", "valor_R$_mi_correntes"],
     linhas.flatMap((l) => [...Object.entries(l.por_fonte_mi).map(([f, v]) => [l.ano, f, v]), [l.ano, "Contratado no ano (saída)", l.contratado_mi]]));
   const prov = env?.proveniencia;
   const citacao = `SONDA — Observatório de Dados e Políticas do Audiovisual (UFF). Receitas do Fundo Setorial do Audiovisual por fonte, ${r?.periodo}. Fonte: ${prov?.fonte || "fsa.db"} (Relatórios de Gestão do FSA). Consultado em ${hoje()}.`;
@@ -852,31 +880,28 @@ function Fundo() {
             {numero(`R$ ${fmtNum(r.receita_total_mi, 0)} mi`, "de receita total do fundo no período")}
           </section>
         )}
-        <section aria-labelledby="fundo-graf" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <h2 id="fundo-graf" style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Receitas por fonte e valor contratado, por ano (R$ mi)</h2>
-          <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexWrap: "wrap", gap: "6px 18px", fontSize: 14 }}>
-            {fontes.map((f) => <li key={f} style={{ display: "flex", alignItems: "center", gap: 6 }}><span aria-hidden="true" style={{ width: 12, height: 12, background: COR_FONTE[f] || S.linha, display: "inline-block", border: `1px solid ${S.linha}` }} />{f}</li>)}
-            <li style={{ display: "flex", alignItems: "center", gap: 6 }}><span aria-hidden="true" style={{ width: 12, height: 12, border: `2px solid ${S.tinta}`, display: "inline-block" }} />Contratado no ano</li>
-          </ul>
-          <div role="img" aria-label={`Receitas do FSA por fonte e valor contratado, ${r?.periodo}.`} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {linhas.map((l) => (
-              <div key={l.ano} style={{ display: "grid", gridTemplateColumns: "48px 1fr", gap: 10, alignItems: "center" }}>
-                <span style={{ fontFamily: FONTE_NUM, fontSize: 14, fontWeight: 600 }}>{l.ano}</span>
-                <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                  <div style={{ display: "flex", height: 22, width: `${(l.receita_total_mi / max) * 100}%` }}>
-                    {fontes.filter((f) => l.por_fonte_mi[f]).map((f) => (
-                      <span key={f} title={`${f}: R$ ${fmtNum(l.por_fonte_mi[f], 1)} mi`} style={{ flex: `${l.por_fonte_mi[f]} 0 0`, minWidth: f.startsWith("Retorno das obras") ? 3 : 0, background: COR_FONTE[f] || S.linha }} />
-                    ))}
-                  </div>
-                  {l.contratado_mi != null && <div style={{ height: 10, width: `${(l.contratado_mi / max) * 100}%`, border: `2px solid ${S.tinta}`, boxSizing: "border-box" }} />}
-                  <span style={{ fontSize: 13, color: S.mudo, fontFamily: FONTE_NUM }}>receita {fmtNum(l.receita_total_mi, 0)} · retorno das obras {fmtNum(l.retorno_obras_mi, 1)} · contratado {fmtNum(l.contratado_mi, 0)}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+        {r && r.receita_total_mi > 0 && (
+          <section aria-labelledby="fundo-graf" style={{ display: "flex", flexWrap: "wrap", gap: "28px 48px", alignItems: "flex-start" }}>
+            <div style={{ flex: "0 1 280px", display: "flex", flexDirection: "column", gap: 10 }}>
+              <h2 id="fundo-graf" style={{ margin: 0, fontSize: 20, fontWeight: 700, lineHeight: 1.3 }}>
+                De cada R$ 100 que entraram no fundo, <span style={{ color: S.sinalTxt }}>R$ {fmtNum(parteObras, 2)}</span> voltaram das obras
+              </h2>
+              <Grade100 parte={parteObras} rotulo="retorno das obras (investimentos)" />
+              <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexWrap: "wrap", gap: "6px 16px", fontSize: 13.5 }}>
+                <li style={{ display: "flex", alignItems: "center", gap: 6 }}><span aria-hidden="true" style={{ width: 12, height: 12, background: S.sinal, display: "inline-block" }} />retorno das obras</li>
+                <li style={{ display: "flex", alignItems: "center", gap: 6 }}><span aria-hidden="true" style={{ width: 12, height: 12, background: CINZA_CONTEXTO, display: "inline-block" }} />demais receitas</li>
+              </ul>
+              <p style={{ margin: 0, fontSize: 13.5, color: S.mudo }}>Cada quadrado é 1% das receitas de {r.periodo} (R$ {fmtNum(r.receita_total_mi / 100, 0)} mi).</p>
+            </div>
+            <div style={{ flex: "1 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
+              <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Receitas por fonte, {r.periodo} (R$ mi correntes)</h2>
+              <FontesOrdenadas total={r.receita_total_mi} totais={fontes.map((f) => ({ fonte: f, mi: linhas.reduce((s, l) => s + (l.por_fonte_mi[f] || 0), 0) })).filter((f) => f.mi > 0).sort((a, b) => b.mi - a.mi)} />
+              <p style={{ margin: 0, fontSize: 13.5, color: S.mudo }}>Retorno de empréstimos é outro mecanismo e não entra no destaque. O valor ano a ano, com o contratado, está na tabela abaixo.</p>
+            </div>
+          </section>
+        )}
         <details>
-          <summary style={{ cursor: "pointer", minHeight: 44, display: "inline-flex", alignItems: "center", color: S.sonar, fontWeight: 600, fontSize: 14.5 }}>Ver a tabela por fonte</summary>
+          <summary style={{ cursor: "pointer", minHeight: 44, display: "inline-flex", alignItems: "center", color: S.sonar, fontWeight: 600, fontSize: 14.5 }}>Ver a tabela por fonte e ano</summary>
           <div style={{ overflowX: "auto" }}>
             <table style={{ borderCollapse: "collapse", minWidth: 720, fontSize: 14 }}>
               <caption style={{ textAlign: "left", fontSize: 13.5, color: S.mudo, padding: "6px 0" }}>R$ mi correntes.</caption>
@@ -889,6 +914,10 @@ function Fundo() {
                   </tr>
                 ))}
                 <tr style={{ borderTop: `2px solid ${S.tinta}` }}>
+                  <th scope="row" style={{ textAlign: "left", fontFamily: FONTE_UI, padding: "8px 12px 8px 0" }}>Receita total</th>
+                  {linhas.map((l) => <td key={l.ano} style={{ textAlign: "right", padding: "8px 0 8px 12px", fontWeight: 600 }}>{fmtNum(l.receita_total_mi, 1)}</td>)}
+                </tr>
+                <tr style={{ borderBottom: `1px solid ${S.linha}` }}>
                   <th scope="row" style={{ textAlign: "left", fontFamily: FONTE_UI, padding: "8px 12px 8px 0" }}>Contratado no ano (saída)</th>
                   {linhas.map((l) => <td key={l.ano} style={{ textAlign: "right", padding: "8px 0 8px 12px" }}>{fmtNum(l.contratado_mi, 1)}</td>)}
                 </tr>
@@ -1180,6 +1209,60 @@ function Segmento({ peso, fundo, cor, grande, pequeno, hachura }) {
   );
 }
 
+// Linha da parte de contratos sem obra; os dois últimos anos ficam "em aberto" (obras ainda sem lançamento).
+const ANOS_EM_ABERTO = 2;
+
+function SemObraPorAno({ porAno }) {
+  const [sob, setSob] = useState(null);
+  if (porAno.length < 2) return null;
+  const W = 640, H = 280, E = 40, D = 28, T = 30, B = 28;
+  const a0 = porAno[0].ano, a1 = porAno[porAno.length - 1].ano, corte = a1 - ANOS_EM_ABERTO + 1;
+  const topo = Math.max(80, Math.ceil(Math.max(...porAno.map((a) => a.parte_sem_obra)) / 20) * 20);
+  const x = (a) => E + ((a - a0) / (a1 - a0)) * (W - E - D), y = (v) => T + (H - T - B) * (1 - v / topo);
+  const pts = (l) => l.map((a) => `${x(a.ano)},${y(a.parte_sem_obra)}`).join(" ");
+  const fechados = porAno.filter((a) => a.ano < corte), abertos = porAno.filter((a) => a.ano >= corte - 1);
+  const passo = (W - E - D) / (a1 - a0);
+  const lido = porAno.find((a) => a.ano === sob);
+  const ultimoFechado = fechados[fechados.length - 1];
+  const parte = (l) => (l.reduce((s, a) => s + a.sem_obra, 0) / Math.max(1, l.reduce((s, a) => s + a.contratos, 0))) * 100;
+  const emAberto = porAno.filter((a) => a.ano >= corte);
+  return (
+    <>
+      <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, lineHeight: 1.3 }}><span style={{ color: S.sinalTxt }}>{fmtNum(parte(emAberto), 0)}%</span> dos contratos de {corte}–{a1} ainda não têm obra identificada; nos anos anteriores, {fmtNum(parte(fechados), 0)}%</h2>
+      <p aria-live="polite" style={{ margin: 0, fontSize: 14.5, minHeight: 22 }}>
+        {lido
+          ? <><strong>{lido.ano}</strong>: {fmtNum(lido.parte_sem_obra, 1)}% sem obra — {fmtNum(lido.sem_obra, 0)} de {fmtNum(lido.contratos, 0)} contratos{lido.ano >= corte ? " (em aberto)" : ""}</>
+          : <span style={{ color: S.mudo }}>Passe o cursor sobre um ano para ver o número de contratos.</span>}
+      </p>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Porcentagem de contratos sem obra, de ${a0} a ${a1}; ${ultimoFechado.ano}: ${fmtNum(ultimoFechado.parte_sem_obra, 1)}%; ${corte} em diante em aberto.`}
+        style={{ width: "100%", height: "auto", display: "block" }} onMouseLeave={() => setSob(null)}>
+        <rect x={x(corte) - passo / 2} y={T - 22} width={W - D - x(corte) + passo / 2} height={H - B - T + 22} fill={S.linha} fillOpacity={0.45} />
+        <text x={x(corte) - passo / 2 + 6} y={T - 8} fontFamily={FONTE_UI} fontSize="12.5" fontWeight="700" fill={S.mudo}>em aberto</text>
+        {Array.from({ length: topo / 20 + 1 }, (_, i) => i * 20).map((v) => (
+          <g key={v}>
+            <line x1={E} x2={W - D} y1={y(v)} y2={y(v)} stroke={S.linha} />
+            <text x={E - 8} y={y(v) + 4} textAnchor="end" fontFamily={FONTE_NUM} fontSize="12" fill={S.mudo}>{v}%</text>
+          </g>
+        ))}
+        {porAno.filter((a) => (a.ano - a0) % 3 === 0 || a.ano === a1).map((a) => (
+          <text key={a.ano} x={x(a.ano)} y={H - 8} textAnchor="middle" fontFamily={FONTE_NUM} fontSize="12" fill={S.mudo}>{a.ano}</text>
+        ))}
+        {sob != null && <line x1={x(sob)} x2={x(sob)} y1={T} y2={H - B} stroke={S.hachura} />}
+        <polyline points={pts(fechados)} fill="none" stroke={S.tinta} strokeWidth={2.5} strokeLinejoin="round" />
+        <polyline points={pts(abertos)} fill="none" stroke={S.tinta} strokeWidth={2} strokeDasharray="5 4" />
+        {porAno.map((a) => (
+          <circle key={a.ano} cx={x(a.ano)} cy={y(a.parte_sem_obra)} r={a.ano === sob ? 5 : 3} fill={a.ano >= corte ? S.papel : S.tinta} stroke={S.tinta} strokeWidth={1.5} />
+        ))}
+        {porAno.map((a) => (
+          <rect key={`h${a.ano}`} x={x(a.ano) - passo / 2} y={T} width={passo} height={H - T - B} fill="transparent"
+            onMouseEnter={() => setSob(a.ano)} onClick={() => setSob(a.ano)} style={{ cursor: "crosshair" }} />
+        ))}
+      </svg>
+      <p style={{ margin: 0, fontSize: 14, color: S.mudo }}>Ano do contrato. Trecho tracejado: contratos de {corte} em diante, muitos de obras que ainda não foram lançadas — a parte sem obra desses anos deve cair à medida que elas chegarem às salas. O tempo não explica tudo: anos já fechados também variam muito. Anos com poucos contratos oscilam mais.</p>
+    </>
+  );
+}
+
 function Ligacoes({ ir }) {
   const { env, erro, carregando } = useEnvelope(() => SondaAPI.funil());
   const d = env?.dados;
@@ -1242,19 +1325,7 @@ function Ligacoes({ ir }) {
 
             <section style={{ display: "flex", flexWrap: "wrap", gap: "40px 56px", alignItems: "flex-start" }}>
               <div style={{ flex: "1 1 560px", minWidth: 0, display: "flex", flexDirection: "column", gap: 14 }}>
-                <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Contratos sem obra, por ano (%)</h2>
-                <div role="img" aria-label={`Porcentagem de contratos sem obra, de ${porAno[0]?.ano} a ${porAno[porAno.length - 1]?.ano}.`} style={{ display: "flex", alignItems: "flex-end", gap: 4, height: 260, borderBottom: `2px solid ${S.tinta}`, paddingTop: 8 }}>
-                  {porAno.map((a) => (
-                    <div key={a.ano} style={{ flex: "1 1 0", minWidth: 0, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: 4 }}>
-                      <span style={{ fontFamily: FONTE_NUM, fontSize: 12, fontWeight: 600, color: a.parte_sem_obra >= 60 ? S.sinalTxt : S.tinta }}>{f1(a.parte_sem_obra)}</span>
-                      <span style={{ width: "100%", height: `${(a.parte_sem_obra / 75) * 100}%`, background: a.parte_sem_obra >= 60 ? S.sinal : S.tinta, display: "block" }} />
-                    </div>
-                  ))}
-                </div>
-                <div style={{ display: "flex", gap: 4, fontFamily: FONTE_NUM, fontSize: 12, color: S.mudo, textAlign: "center" }}>
-                  {porAno.map((a) => <div key={a.ano} style={{ flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column" }}><span style={{ color: S.tinta, fontWeight: 500 }}>{a.ano}</span><span>{a.contratos}</span></div>)}
-                </div>
-                <p style={{ margin: 0, fontSize: 14, color: S.mudo }}>Sob cada ano, o número de contratos. Contratos recentes podem ser de obras ainda não lançadas.</p>
+                <SemObraPorAno porAno={porAno} />
               </div>
 
               <div style={{ flex: "1 1 440px", minWidth: 0, display: "flex", flexDirection: "column", gap: 32 }}>
