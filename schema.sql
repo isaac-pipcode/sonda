@@ -129,3 +129,68 @@ DROP TRIGGER IF EXISTS execpercurso_imutavel ON execucao_percurso;
 CREATE TRIGGER execpercurso_imutavel
     BEFORE UPDATE OR DELETE ON execucao_percurso
     FOR EACH ROW EXECUTE FUNCTION sonda_recusa_mutacao();
+
+-- ── Mesa de recorte ─────────────────────────────────────────────────────────
+-- recorte_salvo: a RECEITA de um recorte da mesa (decisão 5: guarda-se a
+-- definição, não o resultado). Quem abre o link refaz a leitura; `versao_base`
+-- diz sobre qual versão da fsa.db ela foi feita. Append-only.
+CREATE TABLE IF NOT EXISTS recorte_salvo (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    nome         TEXT NOT NULL,
+    autor        TEXT,
+    entidade     TEXT NOT NULL,
+    filtros      JSONB NOT NULL,
+    ordem        TEXT,
+    "desc"       BOOLEAN NOT NULL DEFAULT TRUE,
+    versao_base  TEXT NOT NULL,
+    registros    INTEGER NOT NULL,          -- quantos registros na execução que salvou
+    criado_em    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+DROP TRIGGER IF EXISTS recorte_imutavel ON recorte_salvo;
+CREATE TRIGGER recorte_imutavel
+    BEFORE UPDATE OR DELETE ON recorte_salvo
+    FOR EACH ROW EXECUTE FUNCTION sonda_recusa_mutacao();
+
+-- pedido_base: a fila pública de bases que faltam (quando nenhuma base fecha um
+-- elo). `contato` (instituição/e-mail) é guardado para a equipe e NUNCA sai na API.
+CREATE TABLE IF NOT EXISTS pedido_base (
+    id           TEXT PRIMARY KEY DEFAULT ('p-' || substr(md5(random()::text), 1, 10)),
+    titulo       TEXT NOT NULL,
+    pergunta     TEXT NOT NULL,
+    entidade     TEXT NOT NULL,
+    chave        TEXT,
+    fonte        TEXT,
+    autor        TEXT NOT NULL,
+    contato      TEXT,
+    estado       TEXT NOT NULL DEFAULT 'recebido'
+                 CHECK (estado IN ('recebido', 'em avaliação', 'em ingestão', 'disponível')),
+    criado_em    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- apoio_pedido: cada apoio é um evento (append-only); a contagem é derivada.
+CREATE TABLE IF NOT EXISTS apoio_pedido (
+    id         BIGSERIAL PRIMARY KEY,
+    pedido_id  TEXT NOT NULL REFERENCES pedido_base (id),
+    criado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_apoio_pedido ON apoio_pedido (pedido_id);
+
+DROP TRIGGER IF EXISTS apoio_imutavel ON apoio_pedido;
+CREATE TRIGGER apoio_imutavel
+    BEFORE UPDATE OR DELETE ON apoio_pedido
+    FOR EACH ROW EXECUTE FUNCTION sonda_recusa_mutacao();
+
+-- Os elos que a mesa mostra como ausentes abrem a fila (ids estáveis).
+INSERT INTO pedido_base (id, titulo, pergunta, entidade, chave, fonte, autor, estado) VALUES
+ ('retorno', 'Retorno ao FSA por obra', 'Quanto cada obra devolveu ao FSA, e em que ano?',
+  'obra / contrato', 'nº do contrato ou CPB', 'Prestações de contas no BRDE; relatórios de retorno da ANCINE',
+  'equipe Sonda', 'em avaliação'),
+ ('sala', 'Bilheteria e preço por sala', 'Quanto custa o ingresso e quantos espectadores cada sala recebe, por filme?',
+  'sala × filme', 'registro da sala na ANCINE + CPB', 'SADIS/ANCINE (microdados de bilheteria por sala)',
+  'equipe Sonda', 'recebido'),
+ ('agentes-estado', 'Cadastro estadual de agentes culturais',
+  'Quem compõe o ecossistema audiovisual do estado além das produtoras registradas na ANCINE?',
+  'agente', 'CNPJ / CPF', 'Mapas Culturais estaduais; cadastros das secretarias de cultura e editais estaduais',
+  'equipe Sonda', 'recebido')
+ON CONFLICT (id) DO NOTHING;
