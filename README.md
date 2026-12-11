@@ -124,6 +124,60 @@ não corrigida. `GET /api/ligacoes/funil` mostra o que liga e o que sobra do con
 à obra (CPB) e à bilheteria, com segmentos exclusivos (seguro · ambíguo · sem obra),
 órfãos por ano e por chamada, os maiores contratos sem obra e o elo ausente.
 
+## Bilheteria: fonte oficial e regra
+
+A bilheteria da `fsa.db` é reconstruída do arquivo oficial da ANCINE
+("Lançamentos comerciais por distribuidoras", Dados Abertos) por
+`atualizar_bilheteria.py`. O arquivo traz uma linha por distribuidora; a
+`fato_bilheteria` guarda uma linha por obra, a da distribuidora com **maior
+público** (sem somar: em codistribuição o mesmo público pode ser informado duas
+vezes), e `fato_bilheteria_distribuidora` guarda todas as linhas, com `principal`
+marcando a usada. A versão anterior da base escolhia às vezes a linha menor
+(ex.: *Ainda Estou Aqui* com 738 espectadores de uma sala, em vez de 5,86 mi).
+
+Para atualizar: `python3 atualizar_bilheteria.py`, depois
+`sha256sum data/fsa.db > data/fsa.db.sha256`, publicar a base numa nova release
+e trocar `FSA_URL_PADRAO` (em `sonda/config.py`) no mesmo commit do pin.
+
+## Mesa de recorte (tela inicial)
+
+A tela **Explorar** é a mesa de recorte: parte de uma entidade da `fsa.db`
+(contratos, obras, agentes, municípios), aplica um recorte e mostra a
+frase-título, as cifras e as **faixas de ligação** — uma por base, com a parte do
+recorte que encontra par nela pela chave indicada. Cada faixa tem um estado:
+`factual` (contada), `fora` (a base está na Sonda, mas a mesa ainda não a lê: RIDAB)
+ou `ausente` (nenhuma base aberta fecha o elo; o botão leva à fila de pedidos).
+Toda a conta é feita na API (`sonda/mesa.py`); a tela só lê.
+
+| Rota | O quê |
+|---|---|
+| `GET /api/mesa` | contagens por entidade e opções de filtro |
+| `GET /api/recorte?entidade=&uf=&ano_de=&ano_ate=&tipo=&fomento=&chamada=&lig=&nivel=&municipio=&comfsa=&q=&ordem=&desc=&pagina=&grupo=&medida=` | o recorte: título, cifras, faixas, 50 linhas por página, agregação para o gráfico, ressalvas |
+| `GET /api/recorte.csv?…` | o recorte inteiro em CSV, com a linha de fonte (base, sha256, recorte) |
+| `GET /api/ficha/{entidade}/{id}` | um registro e o que as outras bases sabem dele; elos sem base vêm como `ausente` |
+| `GET /api/busca?q=` | obra, produtora, CNPJ, CPB, contrato, município |
+| `POST /api/recortes` · `GET /api/recortes/{id}` | salva a **receita** do recorte (não o resultado); o link refaz a leitura e avisa se a base mudou |
+| `GET /api/pedidos` · `POST /api/pedidos` · `POST /api/pedidos/{id}/apoio` | fila pública de bases que faltam; o contato de quem pede nunca sai na API |
+
+Regras: vínculo contrato→obra só com confiança ≥ 0,95; nada se soma entre bases;
+ausência é nula, nunca zero. Recortes salvos e apoios são append-only no Postgres.
+As telas anteriores (Filme a filme, O fundo, Onde…) seguem em **Leituras prontas**;
+**Cruzar bases** continua sobre dados de demonstração.
+
+## Obras e o fundo
+
+`GET /api/obras` — uma linha por obra (CPB): público e renda (fsa.db), FSA
+contratado, liberado e em comercialização (vínculo seguro), valor captado por
+incentivo fiscal (RIDAB, pelo nº SALIC) e circulação em salas (RIDAB, relatórios
+diários: municípios, UFs, complexos no ano de pico, público fora das capitais).
+Nada é somado entre bases; ausência é nula. Quando o público dos relatórios
+diários passa do dobro do registrado na fsa.db, a obra sai com
+`publico_verificar` — as duas medidas ficam lado a lado, nenhuma é corrigida.
+
+`GET /api/fundo` — receitas do FSA por ano e fonte (Relatórios de Gestão, via
+fsa.db), ao lado do contratado. Separa retorno das obras (investimentos) de
+retorno de empréstimos (financiamento).
+
 ## Como rodar
 
 ```bash
@@ -177,7 +231,8 @@ Neon. A API lê `SONDA_DATABASE_URL` e, na falta dela, `DATABASE_URL`/`POSTGRES_
 
 **2. Variáveis na Vercel** (Production e Preview): só `DATABASE_URL`, criada pela
 integração Neon (ou cole a pooled). A `fsa.db` vem por padrão da release pública
-deste repositório, conferida pelo pin; `SONDA_FSA_URL` só serve para trocar a fonte.
+deste repositório, conferida pelo pin; `SONDA_FSA_URL` só serve para trocar a fonte
+(deixe sem definir: a URL e o pin mudam juntos no código, a cada versão da base).
 `VITE_SONDA_API` não é necessária: sem ela, o front chama `/api` no próprio domínio.
 
 **3. Esquema e dados iniciais.** Crie o segredo `SONDA_DATABASE_URL` no GitHub

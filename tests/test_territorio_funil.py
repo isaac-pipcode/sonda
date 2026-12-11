@@ -116,12 +116,15 @@ def cliente(monkeypatch):
     monkeypatch.setattr(api.ridab, "proveniencia_base", lambda tabelas=None, com_sha=True: {"fonte": "ridab"})
     monkeypatch.setattr(api.territorio_mod, "calcular", lambda moeda: {"moeda": moeda, "ressalvas": ["r1"]})
     monkeypatch.setattr(api.funil_mod, "calcular", lambda: {"ressalvas": ["r2"]})
+    monkeypatch.setattr(api.circ_mod, "alcance_por_uf",
+                        lambda: {"de": 2017, "ate": 2025, "filmes": 2, "ufs": [{"uf": "SP", "filmes": 2, "parte": 100.0}]})
     return TestClient(api.app)
 
 
 def test_rotas_devolvem_envelope_com_proveniencia_e_avisos(cliente):
     t = cliente.get("/api/territorio?moeda=nominal").json()
-    assert t["dados"]["moeda"] == "nominal" and t["avisos"] == ["r1"]
+    assert t["dados"]["moeda"] == "nominal" and t["avisos"][0] == "r1"
+    assert t["dados"]["alcance"]["filmes"] == 2 and t["avisos"][1].startswith("Alcance:")
     assert [p["fonte"] for p in t["proveniencia"]] == ["fsa", "ridab"]
     f = cliente.get("/api/ligacoes/funil").json()
     assert f["proveniencia"] == {"fonte": "fsa"} and f["avisos"] == ["r2"]
@@ -133,3 +136,11 @@ def test_territorio_recusa_moeda_invalida_com_422(cliente, monkeypatch):
 
     monkeypatch.setattr(api.territorio_mod, "calcular", recusa)
     assert cliente.get("/api/territorio?moeda=dolar").status_code == 422
+
+
+def test_territorio_sem_ridab_mantem_o_mapa_e_declara_o_alcance_vazio(cliente, monkeypatch):
+    def falha():
+        raise duckdb.IOException("sem rede")
+    monkeypatch.setattr(api.circ_mod, "alcance_por_uf", falha)
+    t = cliente.get("/api/territorio").json()
+    assert t["dados"]["alcance"] is None and "não respondeu" in t["avisos"][-1]
