@@ -59,12 +59,25 @@ def garantir() -> bool:
     with _trava_download:
         if destino.exists():
             return True
-        try:
-            baixar(CONFIG.fsa_url, destino, hash_esperado())
-        except Exception as e:  # rede, 404, pin ausente ou hash divergente
-            _motivo = f"falha ao baixar {CONFIG.fsa_url} para {destino}: {type(e).__name__}: {e}"
-            _log.warning("FSA: %s", _motivo)
-            return False
+        from .config import FSA_URL_PADRAO
+
+        # o pin manda: se a URL configurada (ex.: SONDA_FSA_URL antiga no deploy) não
+        # servir a base do pin, tenta a release desta versão do código.
+        urls = list(dict.fromkeys([CONFIG.fsa_url, FSA_URL_PADRAO]))
+        falhas = []
+        for url in urls:
+            try:
+                baixar(url, destino, hash_esperado())
+            except Exception as e:  # rede, 404, pin ausente ou hash divergente
+                falhas.append(f"falha ao baixar {url} para {destino}: {type(e).__name__}: {e}")
+                _log.warning("FSA: %s", falhas[-1])
+                continue
+            if url != CONFIG.fsa_url:
+                _log.warning("FSA: SONDA_FSA_URL (%s) não serve a base do pin; usada a release %s", CONFIG.fsa_url, url)
+            _motivo = None
+            return True
+        _motivo = " · ".join(falhas)
+        return False
     _motivo = None
     return True
 

@@ -28,7 +28,22 @@ def _config(monkeypatch, tmp_path, url, conteudo=b"fsa-sintetica"):
     destino = tmp_path / "tmp" / "fsa.db"
     monkeypatch.setattr(fsa, "CONFIG", dataclasses.replace(fsa.CONFIG, fsa_db_path=str(destino), fsa_url=url))
     monkeypatch.setattr("sonda.baixa.hash_esperado", lambda pin=None: hashlib.sha256(conteudo).hexdigest())
+    # a release padrão (tentada se a URL configurada falhar) não vai à rede nos testes
+    monkeypatch.setattr("sonda.config.FSA_URL_PADRAO", (tmp_path / "release_inexistente").as_uri())
     return destino
+
+
+def test_url_configurada_com_base_antiga_cai_na_release_do_pin(monkeypatch, tmp_path, caplog):
+    """Regressão (deploy de 11/12): SONDA_FSA_URL apontava a release anterior; o pin manda."""
+    antiga, nova = tmp_path / "antiga.db", tmp_path / "nova.db"
+    antiga.write_bytes(b"fsa-antiga")
+    nova.write_bytes(b"fsa-sintetica")
+    destino = _config(monkeypatch, tmp_path, antiga.as_uri())
+    monkeypatch.setattr("sonda.config.FSA_URL_PADRAO", nova.as_uri())
+    with caplog.at_level(logging.WARNING, logger="uvicorn.error"):
+        assert fsa.disponivel()
+    assert destino.read_bytes() == b"fsa-sintetica"
+    assert any("não serve a base do pin" in r.getMessage() for r in caplog.records)
 
 
 def test_base_ausente_e_baixada_no_primeiro_uso(monkeypatch, tmp_path):
