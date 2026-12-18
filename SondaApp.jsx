@@ -1,14 +1,17 @@
 import React, { Component, useState, useEffect, useCallback, useRef } from "react";
 import { SondaAPI } from "./sonda_api_client";
+import { BuscaGlobal, CSS_MESA, Explorar, Gaveta, Pedidos } from "./SondaMesa.jsx";
 
 /*
   SONDA — interface (Observatório de Dados e Políticas do Audiovisual, UFF)
   ========================================================================
-  Três áreas, nomeadas pelo que se faz nelas:
+  Áreas, nomeadas pelo que se faz nelas:
 
-   1. Consultar indicadores — séries anuais, território e o caminho do contrato à tela
-   2. Cruzar bases          — cruzamentos, encadeamento, histórico e chaves disponíveis
-   3. Baixar e citar        — as bases reunidas, com download e citação
+   1. Explorar           — a mesa de recorte (tela inicial; ver SondaMesa.jsx)
+   2. Leituras prontas   — séries anuais, filme a filme, o fundo, território, o caminho à tela
+   3. Cruzar bases       — cruzamentos, encadeamento, histórico e chaves (dados de demonstração)
+   4. Bases              — as bases reunidas, com download e citação
+   5. Pedidos de base    — a fila pública das bases que faltam
 
   Regras de tela: gráfico antes de texto; ressalvas a um clique de cada número
   (nunca suprimidas); todo gráfico tem download. A API traz `proveniencia` em
@@ -49,7 +52,7 @@ function Wordmark() {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
       <Isotipo size={34} />
-      <span style={{ fontFamily: "'Archivo',sans-serif", fontWeight: 800, fontStretch: "72%", fontSize: 32, letterSpacing: ".02em", lineHeight: 1, color: "#FFFFFF" }}>
+      <span style={{ fontFamily: "'Archivo Variable','Archivo',sans-serif", fontWeight: 800, fontStretch: "72%", fontSize: 32, letterSpacing: ".02em", lineHeight: 1, color: "#FFFFFF" }}>
         S<span style={{ color: S.sinal }}>O</span>NDA
       </span>
     </div>
@@ -107,7 +110,7 @@ function useEnvelope(fn, deps = []) {
 }
 
 // ============ PAINEL: séries anuais de duas bases sobre o único eixo comum (o ano) ============
-const FONTE_UI = "'Archivo',sans-serif";
+const FONTE_UI = "'Archivo Variable','Archivo',sans-serif";
 const FONTE_NUM = "'IBM Plex Mono',monospace";
 const DOMINIO = {
   participacao_brasileira: "Mercado",
@@ -2097,7 +2100,8 @@ function Mono({ cor, children }) {
 }
 // Navegação: três áreas nomeadas pelo que se faz nelas; cada uma com as suas telas.
 const AREAS = [
-  { id: "indicadores", rotulo: "Consultar indicadores", telas: [
+  { id: "explorar", rotulo: "Explorar", telas: [{ id: "mesa", rotulo: "Mesa de recorte", comp: Explorar }] },
+  { id: "leituras", rotulo: "Leituras prontas", telas: [
     { id: "investimento", rotulo: "Quanto se investe e se vê", comp: Investimento },
     { id: "obras", rotulo: "Filme a filme", comp: PorFilme },
     { id: "fundo", rotulo: "O fundo", comp: Fundo },
@@ -2110,18 +2114,21 @@ const AREAS = [
     { id: "historico", rotulo: "Histórico", comp: Trajetoria },
     { id: "chaves", rotulo: "O que cruza com o quê", comp: Chaves },
   ] },
-  { id: "bases", rotulo: "Baixar e citar", telas: [{ id: "catalogo", rotulo: "Bases", comp: Catalogo }] },
+  { id: "bases", rotulo: "Bases", telas: [{ id: "catalogo", rotulo: "Bases", comp: Catalogo }] },
+  { id: "pedidos", rotulo: "Pedidos de base", telas: [{ id: "fila", rotulo: "Fila", comp: Pedidos }] },
 ];
 // endereços antigos (#/painel…) continuam valendo.
 const ALIAS = {
-  painel: "indicadores/investimento", territorio: "indicadores/territorio", ligacoes: "indicadores/telas",
+  painel: "leituras/investimento", territorio: "leituras/territorio", ligacoes: "leituras/telas",
   catalogo: "bases/catalogo", percurso: "cruzar/encadear", trajetoria: "cruzar/historico", cruzamentos: "cruzar/cruzamentos",
 };
-const ROTA_PADRAO = "indicadores/investimento";
+const ROTA_PADRAO = "explorar/mesa";
 
 // resolve "area", "area/tela" ou um endereço antigo; desconhecido cai na tela inicial.
+// A query (?r=…, ?pedido=…) não faz parte da rota: a tela a lê do hash.
 function resolverRota(bruto) {
-  const r = ALIAS[bruto] || bruto;
+  const semQuery = bruto.split("?")[0];
+  const r = ALIAS[semQuery] || semQuery.replace(/^indicadores(\/|$)/, "leituras$1");
   const [a, tl] = r.split("/");
   const area = AREAS.find((x) => x.id === a);
   if (!area) return ROTA_PADRAO;
@@ -2133,8 +2140,9 @@ const rotaDoHash = () => resolverRota((typeof window !== "undefined" ? window.lo
 export default function SondaApp() {
   // a tela ativa vive no hash da URL (#/cruzar/historico): link compartilhável e botão voltar funcional.
   const [rota, setRota] = useState(rotaDoHash);
+  const [query, setQuery] = useState(() => (window.location.hash.split("?")[1] || ""));
   useEffect(() => {
-    const aoMudar = () => setRota(rotaDoHash());
+    const aoMudar = () => { setRota(rotaDoHash()); setQuery(window.location.hash.split("?")[1] || ""); };
     window.addEventListener("hashchange", aoMudar);
     return () => window.removeEventListener("hashchange", aoMudar);
   }, []);
@@ -2142,18 +2150,19 @@ export default function SondaApp() {
   const area = AREAS.find((x) => x.id === aid);
   const Atual = area.telas.find((x) => x.id === tid).comp;
   const ir = (destino) => {
-    window.location.hash = `/${resolverRota(destino)}`; // dispara hashchange, que atualiza a rota
+    const q = destino.includes("?") ? destino.slice(destino.indexOf("?")) : "";
+    window.location.hash = `/${resolverRota(destino)}${q}`; // dispara hashchange, que atualiza a rota
     window.scrollTo?.(0, 0);
   };
   return (
-    <div style={{ minHeight: "100vh", background: S.papel, color: S.tinta, fontFamily: "'Archivo',sans-serif" }}>
+    <div style={{ minHeight: "100vh", background: S.papel, color: S.tinta, fontFamily: "'Archivo Variable','Archivo',sans-serif" }}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
         * { box-sizing: border-box; }
         button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid ${S.sinal}; outline-offset: 2px; }
         .nav-btn:hover { color: #FFFFFF; }
         .sub-btn:hover { color: ${S.tinta}; }
         summary::-webkit-details-marker { color: ${S.sonar}; }
+        ${CSS_MESA}
         @media (prefers-reduced-motion: no-preference) {
           @keyframes fade { from {opacity:0;} to {opacity:1;} }
           .view { animation: fade .2s ease; }
@@ -2166,11 +2175,12 @@ export default function SondaApp() {
           <nav aria-label="Principal" style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch" }}>
             {AREAS.map((x) => (
               <button key={x.id} type="button" className="nav-btn" onClick={() => ir(x.id)} aria-current={aid === x.id ? "page" : undefined}
-                style={{ minHeight: 48, padding: "0 18px", border: "none", borderBottom: `4px solid ${aid === x.id ? S.sinal : "transparent"}`, background: "transparent", color: aid === x.id ? "#FFFFFF" : "#B9BEC6", fontFamily: "'Archivo',sans-serif", fontWeight: 600, fontSize: 16, cursor: "pointer" }}>
+                style={{ minHeight: 48, padding: "0 18px", border: "none", borderBottom: `4px solid ${aid === x.id ? S.sinal : "transparent"}`, background: "transparent", color: aid === x.id ? "#FFFFFF" : "#B9BEC6", fontFamily: "'Archivo Variable','Archivo',sans-serif", fontWeight: 600, fontSize: 16, cursor: "pointer" }}>
                 {x.rotulo}
               </button>
             ))}
           </nav>
+          <BuscaGlobal />
         </div>
       </header>
 
@@ -2179,7 +2189,7 @@ export default function SondaApp() {
           <div style={{ maxWidth: 1280, margin: "0 auto", padding: "0 clamp(16px, 4vw, 40px)", display: "flex", flexWrap: "wrap" }}>
             {area.telas.map((x) => (
               <button key={x.id} type="button" className="sub-btn" onClick={() => ir(`${area.id}/${x.id}`)} aria-current={tid === x.id ? "page" : undefined}
-                style={{ minHeight: 48, padding: "0 16px 0 0", marginRight: 16, border: "none", borderBottom: `3px solid ${tid === x.id ? S.tinta : "transparent"}`, background: "transparent", color: tid === x.id ? S.tinta : S.mudo, fontFamily: "'Archivo',sans-serif", fontWeight: tid === x.id ? 700 : 500, fontSize: 15.5, cursor: "pointer" }}>
+                style={{ minHeight: 48, padding: "0 16px 0 0", marginRight: 16, border: "none", borderBottom: `3px solid ${tid === x.id ? S.tinta : "transparent"}`, background: "transparent", color: tid === x.id ? S.tinta : S.mudo, fontFamily: "'Archivo Variable','Archivo',sans-serif", fontWeight: tid === x.id ? 700 : 500, fontSize: 15.5, cursor: "pointer" }}>
                 {x.rotulo}
               </button>
             ))}
@@ -2193,8 +2203,9 @@ export default function SondaApp() {
             <strong>Dados de demonstração.</strong> Esta área ainda opera sobre 6 agentes e 6 salas de exemplo, não sobre as bases completas.
           </p>
         )}
-        <div className="view" key={rota}><LimiteDeErro><Atual ir={ir} /></LimiteDeErro></div>
+        <div className="view" key={`${rota}?${query}`}><LimiteDeErro><Atual ir={ir} /></LimiteDeErro></div>
       </main>
+      <LimiteDeErro><Gaveta ir={ir} /></LimiteDeErro>
 
       <footer style={{ borderTop: `1px solid ${S.linha}` }}>
         <div style={{ maxWidth: 1280, margin: "0 auto", padding: "20px clamp(16px, 4vw, 40px) 40px", fontSize: 14, color: S.mudo, lineHeight: 1.6 }}>

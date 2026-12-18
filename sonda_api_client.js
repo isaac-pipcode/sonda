@@ -29,7 +29,33 @@ async function post(rota, corpo) {
   return r.json();
 }
 
+// monta a query string de um recorte (ignora vazios)
+function qs(obj) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(obj || {})) if (v !== undefined && v !== null && v !== "" && v !== false) p.set(k, String(v));
+  const t = p.toString();
+  return t ? `?${t}` : "";
+}
+
 export const SondaAPI = {
+  // ── mesa de recorte ──
+  mesa: () => get("/api/mesa"),
+  // params: { entidade, uf, ano_de, ano_ate, tipo, fomento, chamada, lig, nivel, municipio, comfsa, q, ordem, desc, pagina, grupo, medida }
+  recorte: (params) => get(`/api/recorte${qs(params)}`),
+  urlRecorteCSV: (params) => `${BASE}/api/recorte.csv${qs(params)}`,
+  recorteCSV: async (params) => {
+    const r = await fetch(`${BASE}/api/recorte.csv${qs(params)}`);
+    if (!r.ok) throw new Error(`SONDA /api/recorte.csv → HTTP ${r.status}`);
+    return r.text();
+  },
+  ficha: (entidade, id) => get(`/api/ficha/${entidade}/${encodeURIComponent(id)}`),
+  busca: (q) => get(`/api/busca${qs({ q })}`),
+  salvarRecorte: (receita) => post("/api/recortes", receita),
+  recorteSalvo: (id) => get(`/api/recortes/${encodeURIComponent(id)}`),
+  pedidos: () => get("/api/pedidos"),
+  pedir: (pedido) => post("/api/pedidos", pedido),
+  apoiar: (id) => post(`/api/pedidos/${encodeURIComponent(id)}/apoio`),
+
   catalogo: () => get("/api/catalogo"),
   territorio: ({ moeda = "real" } = {}) => get(`/api/territorio?moeda=${moeda}`),
   funil: () => get("/api/ligacoes/funil"),

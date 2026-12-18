@@ -22,6 +22,7 @@ from . import circulacao as circ_mod, engine, fsa, fundo as fundo_mod, funil as 
 from .config import CONFIG
 from .db import connect, init_schema
 from .provenance import agora_utc, envelope, fixity
+from .api_mesa import router as mesa_router
 
 app = FastAPI(
     title="SONDA — API",
@@ -29,6 +30,7 @@ app = FastAPI(
     "Carbono ancora. Sinal interfere. Sonar lê.",
     version="0.1.0",
 )
+app.include_router(mesa_router)
 
 
 def opcoes_cors(origens: tuple[str, ...], regex: str = "") -> dict:

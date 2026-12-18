@@ -15,9 +15,9 @@ def test_inventario_lista_tabelas_e_visoes():
     # núcleos esperados da base
     assert "fato_contrato_serie" in nomes
     assert "vw_serie_fomento_mercado" in nomes
-    # a visão pareada tem 767 obras na base de 2026-11-12 (749 na anterior)
+    # a visão pareada tem 770 obras na base de 2026-12-09 (749 na de 2026-10)
     vw = next(i for i in inv if i["nome"] == "vw_serie_fomento_mercado")
-    assert vw["registros"] == 767
+    assert vw["registros"] == 770
 
 
 def test_bilheteria_usa_a_distribuidora_principal():

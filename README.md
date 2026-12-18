@@ -139,6 +139,31 @@ Para atualizar: `python3 atualizar_bilheteria.py`, depois
 `sha256sum data/fsa.db > data/fsa.db.sha256`, publicar a base numa nova release
 e trocar `FSA_URL_PADRAO` (em `sonda/config.py`) no mesmo commit do pin.
 
+## Mesa de recorte (tela inicial)
+
+A tela **Explorar** é a mesa de recorte: parte de uma entidade da `fsa.db`
+(contratos, obras, agentes, municípios), aplica um recorte e mostra a
+frase-título, as cifras e as **faixas de ligação** — uma por base, com a parte do
+recorte que encontra par nela pela chave indicada. Cada faixa tem um estado:
+`factual` (contada), `fora` (a base está na Sonda, mas a mesa ainda não a lê: RIDAB)
+ou `ausente` (nenhuma base aberta fecha o elo; o botão leva à fila de pedidos).
+Toda a conta é feita na API (`sonda/mesa.py`); a tela só lê.
+
+| Rota | O quê |
+|---|---|
+| `GET /api/mesa` | contagens por entidade e opções de filtro |
+| `GET /api/recorte?entidade=&uf=&ano_de=&ano_ate=&tipo=&fomento=&chamada=&lig=&nivel=&municipio=&comfsa=&q=&ordem=&desc=&pagina=&grupo=&medida=` | o recorte: título, cifras, faixas, 50 linhas por página, agregação para o gráfico, ressalvas |
+| `GET /api/recorte.csv?…` | o recorte inteiro em CSV, com a linha de fonte (base, sha256, recorte) |
+| `GET /api/ficha/{entidade}/{id}` | um registro e o que as outras bases sabem dele; elos sem base vêm como `ausente` |
+| `GET /api/busca?q=` | obra, produtora, CNPJ, CPB, contrato, município |
+| `POST /api/recortes` · `GET /api/recortes/{id}` | salva a **receita** do recorte (não o resultado); o link refaz a leitura e avisa se a base mudou |
+| `GET /api/pedidos` · `POST /api/pedidos` · `POST /api/pedidos/{id}/apoio` | fila pública de bases que faltam; o contato de quem pede nunca sai na API |
+
+Regras: vínculo contrato→obra só com confiança ≥ 0,95; nada se soma entre bases;
+ausência é nula, nunca zero. Recortes salvos e apoios são append-only no Postgres.
+As telas anteriores (Filme a filme, O fundo, Onde…) seguem em **Leituras prontas**;
+**Cruzar bases** continua sobre dados de demonstração.
+
 ## Obras e o fundo
 
 `GET /api/obras` — uma linha por obra (CPB): público e renda (fsa.db), FSA
