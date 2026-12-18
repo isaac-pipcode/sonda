@@ -1,0 +1,62 @@
+/*
+  Sonda — tokens de identidade (Espectro 1.0) e de interface (Espectro Claro).
+  Carbono ancora. Sinal interfere. Sonar lê.
+
+  Camadas:
+   1. marca     — as seis cores da Espectro 1.0. Para logotipo, capas, peças.
+   2. interface — variantes que passam em contraste AA como texto (Espectro Claro).
+   3. dados     — paleta categórica e rampas validadas para gráficos.
+  Regra: Sinal (#FF3D2E) nunca é cor de texto sobre fundo claro (3,3:1);
+  para texto de alerta use --sonda-sinal-texto.
+*/
+@font-face { font-family: "Archivo"; font-weight: 400; font-display: swap; src: url("../fontes/archivo-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Archivo"; font-weight: 600; font-display: swap; src: url("../fontes/archivo-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Archivo"; font-weight: 700; font-display: swap; src: url("../fontes/archivo-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Archivo"; font-weight: 800; font-display: swap; src: url("../fontes/archivo-latin-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-display: swap; src: url("../fontes/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url("../fontes/ibm-plex-mono-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Newsreader"; font-weight: 400; font-display: swap; src: url("../fontes/newsreader-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Newsreader"; font-weight: 600; font-display: swap; src: url("../fontes/newsreader-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Newsreader"; font-style: italic; font-weight: 400; font-display: swap; src: url("../fontes/newsreader-latin-400-italic.woff2") format("woff2"); }
+
+:root {
+  /* 1 · marca (Espectro 1.0) */
+  --sonda-carbono: #0E1116;
+  --sonda-sinal: #FF3D2E;
+  --sonda-sonar: #00C2A8;
+  --sonda-osso: #F2EEE5;
+  --sonda-pergaminho: #FAF7F0;
+  --sonda-sedimento: #6B6A66;
+
+  /* 2 · interface (Espectro Claro) — contraste medido sobre o Pergaminho */
+  --sonda-papel: #FFFFFF;            /* cartões e campos */
+  --sonda-tinta: var(--sonda-carbono); /* texto: 17,7:1 */
+  --sonda-texto-2: #5F5E5A;          /* texto secundário: 6,1:1 */
+  --sonda-sinal-texto: #C42A1E;      /* achado, órfão, alerta: 5,3:1 */
+  --sonda-sonar-texto: #076B5B;      /* links, ligado, derivado: 6,0:1 */
+  --sonda-borda: #E7E0D2;            /* réguas decorativas */
+  --sonda-borda-campo: #8F8677;      /* campos e botões secundários: 3,4:1 */
+  --sonda-fundo-leitura: #E3F5F1;
+  --sonda-fundo-achado: #FCE9E6;
+  --sonda-fundo-aviso: #FFF3D6;
+
+  /* 3 · dados (validadas para daltonismo e contraste) */
+  --sonda-dado-fsa: #2a78d6;
+  --sonda-dado-ridab: #1baf7a;
+  --sonda-dado-destaque: var(--sonda-sinal);
+  --sonda-dado-contexto: #C3C2BC;
+  --sonda-dado-negativo: #e34948;
+  --sonda-rampa-azul: #86b6ef, #5598e7, #2a78d6, #1c5cab, #104281;
+  --sonda-rampa-aqua: #5cbd99, #1f9e70, #14805a, #0c6244, #06452f;
+
+  /* tipografia */
+  --sonda-fonte-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --sonda-fonte-texto: "Newsreader", Georgia, serif;
+  --sonda-fonte-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* forma */
+  --sonda-raio-campo: 10px;
+  --sonda-raio-cartao: 16px;
+  --sonda-alvo-min: 44px;
+  --sonda-espaco: 8px; /* escala: 8 16 24 32 48 64 */
+}
