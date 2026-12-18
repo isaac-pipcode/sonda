@@ -1,0 +1,15 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><link rel="stylesheet" href="../../tokens/sonda.css"><style>*{box-sizing:border-box}body{margin:0}</style></head><body>
+<div style="width:1200px;background:var(--sonda-papel);color:var(--sonda-tinta);padding:56px 64px 40px;font-family:var(--sonda-fonte-display);display:flex;flex-direction:column;gap:24px">
+<h2 style="margin:0;font-weight:700;font-size:40px;line-height:1.15;max-width:900px">De cada R$ 100 que entraram no FSA de 2019 a 2024, <span style="color:var(--sonda-sinal-texto)">R$ 1,25</span> voltaram das obras</h2>
+<div style="display:flex;gap:56px;align-items:center">
+<div id="g" style="display:grid;grid-template-columns:repeat(10,30px);gap:4px"></div>
+<div style="display:flex;flex-direction:column;gap:12px;font-size:19px">
+<span><b style="display:inline-block;width:16px;height:16px;background:var(--sonda-dado-destaque);margin-right:8px"></b>retorno das obras (investimentos): R$ 87,3 mi</span>
+<span><b style="display:inline-block;width:16px;height:16px;background:var(--sonda-dado-contexto);margin-right:8px"></b>demais receitas: R$ 6,9 bi</span>
+<span style="color:var(--sonda-texto-2);font-size:16px">R$ correntes. Cada quadrado é 1% das receitas do período.</span></div></div>
+<footer style="display:flex;justify-content:space-between;align-items:flex-end;border-top:1px solid var(--sonda-borda);padding-top:16px;gap:24px">
+<p style="margin:0;font-family:var(--sonda-fonte-mono);font-size:14px;line-height:1.6;color:var(--sonda-texto-2)">↳ Fonte: Relatórios de Gestão do FSA (receitas por fonte), via fsa.db · consultado na Sonda</p>
+<img src="../../svg/wordmark-horizontal-claro.svg" style="height:40px;margin:-12px -14px -12px 0"></footer>
+</div>
+<script>const g=document.getElementById('g');for(let k=0;k<100;k++){const f=Math.max(0,Math.min(1,1.25-k));g.insertAdjacentHTML('beforeend','<span style="width:30px;height:30px;background:linear-gradient(90deg,var(--sonda-dado-destaque) '+f*100+'%,var(--sonda-dado-contexto) 0)"></span>')}</script>
+</body></html>

@@ -7,3 +7,5 @@ data/fsa.db.part
 # saída de coleta (dado coletado vive fora do versionamento)
 sonda_mapas_cinema_*.json
 .env
+# gerado por web/scripts/marca.mjs a partir de marca/
+web/public/

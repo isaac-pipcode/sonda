@@ -1,0 +1,91 @@
+{
+  "$descricao": "Sonda — tokens da identidade Espectro 1.0 e da interface Espectro Claro. Carbono ancora. Sinal interfere. Sonar lê.",
+  "marca": {
+    "carbono": "#0E1116",
+    "sinal": "#FF3D2E",
+    "sonar": "#00C2A8",
+    "osso": "#F2EEE5",
+    "pergaminho": "#FAF7F0",
+    "sedimento": "#6B6A66"
+  },
+  "papeis": {
+    "carbono": "âncora; fundo escuro, tinta no claro",
+    "sinal": "interferência: o achado e a ausência; nunca ornamento",
+    "sonar": "leitura: o derivado, a ligação entre bases",
+    "osso": "texto e superfície sobre Carbono",
+    "pergaminho": "chão claro, papel de trabalho",
+    "sedimento": "estrutura neutra, dado em repouso"
+  },
+  "interface": {
+    "papel": "#FFFFFF",
+    "tinta": "#0E1116",
+    "texto_secundario": "#5F5E5A",
+    "sinal_texto": "#C42A1E",
+    "sonar_texto": "#076B5B",
+    "borda": "#E7E0D2",
+    "borda_campo": "#8F8677",
+    "fundo_leitura": "#E3F5F1",
+    "fundo_achado": "#FCE9E6",
+    "fundo_aviso": "#FFF3D6"
+  },
+  "dados": {
+    "fsa": "#2a78d6",
+    "ridab": "#1baf7a",
+    "destaque": "#FF3D2E",
+    "contexto": "#C3C2BC",
+    "negativo": "#e34948",
+    "rampa_azul": [
+      "#86b6ef",
+      "#5598e7",
+      "#2a78d6",
+      "#1c5cab",
+      "#104281"
+    ],
+    "rampa_aqua": [
+      "#5cbd99",
+      "#1f9e70",
+      "#14805a",
+      "#0c6244",
+      "#06452f"
+    ]
+  },
+  "tipografia": {
+    "display": {
+      "familia": "Archivo",
+      "pesos": [
+        700,
+        800
+      ],
+      "uso": "wordmark, títulos, interface"
+    },
+    "texto": {
+      "familia": "Newsreader",
+      "pesos": [
+        400,
+        600
+      ],
+      "uso": "prosa de leitura e perguntas de pesquisa"
+    },
+    "mono": {
+      "familia": "IBM Plex Mono",
+      "pesos": [
+        400,
+        500
+      ],
+      "uso": "proveniência, ids, hashes, assinatura da marca"
+    }
+  },
+  "forma": {
+    "raio_campo": 10,
+    "raio_cartao": 16,
+    "alvo_minimo": 44,
+    "escala_espaco": [
+      8,
+      16,
+      24,
+      32,
+      48,
+      64
+    ]
+  }
+}
