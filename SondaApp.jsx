@@ -18,44 +18,27 @@ import { BuscaGlobal, CSS_MESA, Explorar, Gaveta, Pedidos } from "./SondaMesa.js
   toda resposta e nenhuma tela a descarta.
 */
 
+// Tokens do pacote de identidade (marca/tokens/sonda.json), tema Espectro Claro.
+// Contrastes medidos sobre o chão (Pergaminho).
 const S = {
-  tinta: "#0B0D10",      // texto e traços fortes (sobre papel: 19,5:1)
-  papel: "#FFFFFF",      // fundo
-  painel: "#F2F3F5",     // superfícies internas
-  linha: "#D9DCE0",      // réguas e bordas finas (decorativas)
-  mudo: "#5B6068",       // texto secundário (6,3:1 sobre papel)
-  sinal: "#FF3D2E",      // marca e realce gráfico; NÃO usar como cor de texto sobre papel (3,5:1)
-  sinalTxt: "#C42A1E",   // texto de achado, órfão e alerta (5,7:1)
-  sonar: "#00796B",      // leitura, ligados, links, a sonda (5,3:1)
-  hachura: "#8A909A",    // ausência de dado
+  tinta: "#0E1116",      // Carbono: texto e traços fortes (17,7:1)
+  papel: "#FAF7F0",      // Pergaminho: chão da página
+  cartao: "#FFFFFF",     // superfície de cartões e campos
+  painel: "#F2EEE5",     // Osso: faixas, hover, cabeçalho de tabela
+  linha: "#E7E0D2",      // réguas e bordas finas (decorativas)
+  mudo: "#5F5E5A",       // texto secundário (6,1:1)
+  sinal: "#FF3D2E",      // Sinal: marca e realce gráfico; NÃO usar como texto sobre o chão (3,3:1)
+  sinalTxt: "#C42A1E",   // texto de achado, órfão e alerta (5,3:1)
+  sonar: "#076B5B",      // texto de leitura, ligados, links (6,0:1)
+  hachura: "#8F8677",    // ausência de dado; borda de campo (3,4:1)
+  osso: "#F2EEE5",       // texto sobre Carbono
 };
 
-// ——— isótipo SVG inline (a marca como componente; versão para o cabeçalho escuro) ———
-function Isotipo({ size = 40 }) {
-  const linhas = [10, 22, 34, 50, 62, 78, 90];
-  return (
-    <svg viewBox="0 0 100 100" width={size} height={size} style={{ flexShrink: 0 }} aria-hidden="true">
-      {linhas.map((y, i) => {
-        const curva = i === 2 || i === 3 || i === 4;
-        const sinal = i === 3;
-        const d = curva ? `M 8 ${y} Q 50 ${y - 12} 92 ${y}` : `M 8 ${y} L 92 ${y}`;
-        return <path key={i} d={d} fill="none" stroke={sinal ? S.sinal : S.hachura}
-          strokeWidth={sinal ? 4 : 2.6} strokeLinecap="round" />;
-      })}
-      <line x1="50" y1="4" x2="50" y2="96" stroke="#00C2A8" strokeWidth="1.8" strokeDasharray="3 4" />
-      <circle cx="50" cy="42" r="6" fill={S.sinal} />
-    </svg>
-  );
-}
-
+// ——— a marca: assinatura oficial (marca/svg), servida em /marca pelo build ———
 function Wordmark() {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-      <Isotipo size={34} />
-      <span style={{ fontFamily: "'Archivo Variable','Archivo',sans-serif", fontWeight: 800, fontStretch: "72%", fontSize: 32, letterSpacing: ".02em", lineHeight: 1, color: "#FFFFFF" }}>
-        S<span style={{ color: S.sinal }}>O</span>NDA
-      </span>
-    </div>
+    <img src="/marca/svg/wordmark-horizontal-escuro.svg" alt="Sonda" width="172" height="48"
+      style={{ display: "block", height: 48, width: "auto", margin: "0 -7px" }} />
   );
 }
 
@@ -136,7 +119,7 @@ function anoPadrao(series, anos) {
 
 function TituloSecao({ id, children }) {
   return (
-    <h2 id={id} style={{ margin: 0, fontFamily: FONTE_UI, fontWeight: 800, fontStretch: "68%", textTransform: "uppercase", fontSize: 30, lineHeight: 1, letterSpacing: ".01em", color: S.tinta }}>
+    <h2 id={id} style={{ margin: 0, fontFamily: FONTE_UI, fontWeight: 700, fontSize: 30, lineHeight: 1, letterSpacing: ".01em", color: S.tinta }}>
       {children}
     </h2>
   );
@@ -158,7 +141,7 @@ function TituloTela({ titulo, sub, children }) {
   return (
     <header style={{ display: "flex", flexWrap: "wrap", gap: "16px 40px", alignItems: "flex-end", justifyContent: "space-between" }}>
       <div style={{ flex: "1 1 420px", minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-        <h1 style={{ margin: 0, fontWeight: 800, fontStretch: "68%", fontSize: "clamp(30px, 4.4vw, 46px)", lineHeight: 1.05, letterSpacing: "-.005em" }}>{titulo}</h1>
+        <h1 style={{ margin: 0, fontWeight: 700, fontSize: "clamp(30px, 4.4vw, 46px)", lineHeight: 1.05, letterSpacing: "-.005em" }}>{titulo}</h1>
         {sub && <p style={{ margin: 0, maxWidth: 760, fontSize: 16, lineHeight: 1.5, color: S.mudo }}>{sub}</p>}
       </div>
       {children && <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>{children}</div>}
@@ -1141,7 +1124,7 @@ function Territorio() {
 
               <div style={{ borderTop: `4px solid ${S.tinta}`, paddingTop: 16, display: "flex", flexDirection: "column", gap: 14 }}>
                 <div style={{ display: "flex", alignItems: "baseline", gap: 16 }}>
-                  <span style={{ fontWeight: 800, fontStretch: "62%", fontSize: 104, lineHeight: 0.82, color: S.sinal }}>{sel.sigla}</span>
+                  <span style={{ fontWeight: 800, fontSize: 88, lineHeight: 0.85, color: S.sinal }}>{sel.sigla}</span>
                   <span style={{ fontWeight: 700, fontSize: 20, lineHeight: 1.2 }}>{sel.nome}</span>
                 </div>
                 <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "1fr auto", gap: "10px 16px", alignItems: "baseline" }}>
@@ -1451,7 +1434,7 @@ function BaseCatalogo({ b, snaps }) {
   return (
     <li style={{ border: `1px solid ${S.linha}`, borderTop: `4px solid ${S.tinta}`, padding: "18px 20px", display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
       <span style={{ fontSize: 13.5, color: S.mudo }}>{ORDEM[b.ordem] || ""}</span>
-      <h2 style={{ margin: 0, fontWeight: 800, fontStretch: "68%", fontSize: 30, lineHeight: 1 }}>{nome}</h2>
+      <h2 style={{ margin: 0, fontWeight: 700, fontSize: 30, lineHeight: 1 }}>{nome}</h2>
       <p style={{ margin: 0, fontSize: 15, lineHeight: 1.45 }}>{DESCRICAO_BASE[b.base] || ""}</p>
       <p style={{ margin: 0, display: "flex", alignItems: "baseline", gap: 8 }}>
         <span style={{ fontFamily: FONTE_NUM, fontSize: 26, fontWeight: 600, lineHeight: 1 }}>{fmtNum(b.n_registros, 0)}</span>
@@ -1704,7 +1687,7 @@ function DetalheSalto({ it }) {
   ] : [];
   return (
     <>
-      <h3 style={{ margin: 0, fontWeight: 800, fontStretch: "68%", textTransform: "uppercase", fontSize: 28, lineHeight: 1.05 }}>{titulo}</h3>
+      <h3 style={{ margin: 0, fontWeight: 700, fontSize: 28, lineHeight: 1.05 }}>{titulo}</h3>
       <span style={{ fontFamily: FONTE_NUM, fontSize: 13, color: S.mudo }}>etapa {NOME_TIPO[tipo]}{a.eixo ? ` · ligação por ${a.eixo}` : ""}</span>
       {tipo === "factual" && !s && <p style={{ margin: 0, fontSize: 15 }}>Esta etapa ainda não foi executada.</p>}
       {tipo === "factual" && s && (
@@ -1759,7 +1742,7 @@ function Trajetoria({ ir }) {
   const tile = (rotulo, valor, apoio) => (
     <div style={{ flex: "1 1 260px", borderTop: `4px solid ${S.tinta}`, paddingTop: 14, display: "flex", flexDirection: "column", gap: 4 }}>
       <span style={{ fontFamily: FONTE_NUM, fontSize: 12.5, fontWeight: 600, letterSpacing: ".1em", color: S.mudo }}>{rotulo}</span>
-      <span style={{ fontWeight: 800, fontStretch: "62%", fontSize: 76, lineHeight: 0.9 }}>{valor}</span>
+      <span style={{ fontWeight: 800, fontSize: 56, lineHeight: 1 }}>{valor}</span>
       <span style={{ fontSize: 14.5, color: S.tinta }}>{apoio}</span>
     </div>
   );
@@ -1932,7 +1915,7 @@ function CartaoCruzamento({ c, nomes, destacado, aoMudar, aoCriar }) {
         <span style={{ fontFamily: FONTE_NUM, fontSize: 12.5, fontWeight: 600, letterSpacing: ".1em", color: faltante ? S.sinalTxt : S.mudo }}>
           {faltante ? "Falta uma base" : "Cruzamento"}{c.derivado_de ? " · variante" : ""}
         </span>
-        <h3 style={{ margin: 0, fontWeight: 800, fontStretch: "68%", textTransform: "uppercase", fontSize: 32, lineHeight: 1.05 }}>{c.nome}</h3>
+        <h3 style={{ margin: 0, fontWeight: 700, fontSize: 32, lineHeight: 1.05 }}>{c.nome}</h3>
         <span style={{ fontFamily: FONTE_NUM, fontSize: 13, color: S.mudo }}>
           {String(c.id).slice(0, 8)} · regra {c.versao_regra} · assinado por <span style={{ color: S.tinta }}>{c.autor}</span>
           {c.derivado_de && <> · derivado de {pai ? pai.nome : String(c.derivado_de).slice(0, 8)}</>}
@@ -2159,7 +2142,7 @@ export default function SondaApp() {
       <style>{`
         * { box-sizing: border-box; }
         button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid ${S.sinal}; outline-offset: 2px; }
-        .nav-btn:hover { color: #FFFFFF; }
+        .nav-btn:hover { color: ${S.osso}; }
         .sub-btn:hover { color: ${S.tinta}; }
         summary::-webkit-details-marker { color: ${S.sonar}; }
         ${CSS_MESA}
@@ -2175,7 +2158,7 @@ export default function SondaApp() {
           <nav aria-label="Principal" style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch" }}>
             {AREAS.map((x) => (
               <button key={x.id} type="button" className="nav-btn" onClick={() => ir(x.id)} aria-current={aid === x.id ? "page" : undefined}
-                style={{ minHeight: 48, padding: "0 18px", border: "none", borderBottom: `4px solid ${aid === x.id ? S.sinal : "transparent"}`, background: "transparent", color: aid === x.id ? "#FFFFFF" : "#B9BEC6", fontFamily: "'Archivo Variable','Archivo',sans-serif", fontWeight: 600, fontSize: 16, cursor: "pointer" }}>
+                style={{ minHeight: 48, padding: "0 18px", border: "none", borderBottom: `4px solid ${aid === x.id ? S.sinal : "transparent"}`, background: "transparent", color: aid === x.id ? S.osso : "#B9B6AE", fontFamily: "'Archivo Variable','Archivo',sans-serif", fontWeight: 600, fontSize: 16, cursor: "pointer" }}>
                 {x.rotulo}
               </button>
             ))}
@@ -2209,7 +2192,8 @@ export default function SondaApp() {
 
       <footer style={{ borderTop: `1px solid ${S.linha}` }}>
         <div style={{ maxWidth: 1280, margin: "0 auto", padding: "20px clamp(16px, 4vw, 40px) 40px", fontSize: 14, color: S.mudo, lineHeight: 1.6 }}>
-          Sonda — Observatório de Dados e Políticas do Audiovisual (UFF).
+          Sonda — Observatório de Dados e Políticas do Audiovisual (UFF).{" "}
+          <a href="/marca/sonda-identidade-visual.zip" download style={{ color: S.sonar, fontWeight: 600 }}>Baixar a identidade visual (zip)</a>
         </div>
       </footer>
     </div>

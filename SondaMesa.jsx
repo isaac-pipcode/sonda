@@ -69,7 +69,7 @@ function paramHash(nome) {
 
 // ——— estilos da mesa (escopados em .sm; media queries não cabem em style inline) ———
 export const CSS_MESA = `
-.sm{--bg:#fff;--ink:#0b0d10;--mute:#5b6068;--line:#d9dce0;--panel:#f2f3f5;--sonar:#00796b;--sinal:#c42a1e;--sinal-mark:#ff3d2e;--fora:#8a909a;font-size:16px;line-height:1.5}
+.sm{--bg:#fff;--ink:#0E1116;--mute:#5F5E5A;--line:#E7E0D2;--panel:#F2EEE5;--sonar:#076B5B;--sinal:#C42A1E;--sinal-mark:#FF3D2E;--fora:#8F8677;font-size:16px;line-height:1.5}
 .sm *{min-width:0}
 .sm .mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:.88em}
 .sm .partidas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 24px}
@@ -151,8 +151,8 @@ export const CSS_MESA = `
 .sm dialog{border:2px solid var(--ink);max-width:min(680px,94vw);background:var(--bg);color:var(--ink);padding:22px}
 .sm dialog pre{background:var(--panel);padding:12px;overflow:auto;font-size:13px;max-height:34vh}
 .sm.busca{position:relative;flex:1 1 260px;max-width:420px;margin-left:auto;align-self:center;padding:8px 0}
-.sm.busca input{width:100%;height:44px;border:1px solid #3a424d;background:#171b22;color:#eeeae2;padding:0 12px;border-radius:2px;font-size:16px;font-family:inherit}
-.sm.busca input::placeholder{color:#a3a7ad}
+.sm.busca input{width:100%;height:44px;border:1px solid #3A4049;background:#1A1F27;color:#F2EEE5;padding:0 12px;border-radius:2px;font-size:16px;font-family:inherit}
+.sm.busca input::placeholder{color:#A9A79F}
 .sm.busca .sug{position:absolute;z-index:20;left:0;right:0;top:54px;background:var(--bg);color:var(--ink);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:60vh;overflow:auto}
 .sm.busca .sug button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--line);font-family:inherit;font-size:15px;color:var(--ink)}
 .sm.busca .sug button:hover,.sm.busca .sug button:focus{background:var(--panel)}
