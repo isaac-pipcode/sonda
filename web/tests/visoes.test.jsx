@@ -32,7 +32,7 @@ describe("rotas por hash", () => {
     vi.stubGlobal("fetch", vi.fn(async () => envelope([])));
     window.location.hash = "/inexistente";
     render(<SondaApp />);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Fundo Setorial do Audiovisual/);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/audiovisual brasileiro/);
     expect(document.querySelector("nav [aria-current=page]")).toBeNull();
   });
 

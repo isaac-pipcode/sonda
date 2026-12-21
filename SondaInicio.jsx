@@ -1,167 +1,205 @@
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
 
 /*
-  SONDA — página inicial
-  ======================
-  Página de leitura, não vitrine: um texto curto que expõe o problema que motivou a
-  agregação, demonstra o que ela permite medir e encaminha para a mesa de recorte.
-  Duas aberturas em avaliação (escolha do Isaac):
-    · "achado"   — abre por um resultado medido na própria Sonda (retorno ao FSA);
-    · "pergunta" — abre por uma pergunta de pesquisa e o caminho para respondê-la.
-  A variante vem de ?abertura=pergunta no hash; o padrão é "achado".
-  A página não depende da API: os números do achado são da leitura principal de
-  /api/retorno/hipotese (base fsa.db-2026-12-21) e estão citados na própria página.
+  SONDA — página inicial (protótipo com três variações, para escolha do Isaac)
+  ============================================================================
+  Cada variação abre por uma imagem feita com os próprios dados da Sonda, com pouco
+  texto ao lado. A variação vem de ?v= no hash: sonar (padrão), titulos, sismo.
+    · sonar   — cada obra brasileira lançada em sala é um ponto num radar; a distância
+                do centro é o ano de lançamento, o tamanho é o público, as obras com
+                contrato do FSA em vermelho;
+    · titulos — os títulos de todas as obras lançadas em sala formam a imagem; as que
+                têm contrato do FSA aparecem em tinta forte;
+    · sismo   — cada contrato do FSA é um traço para cima (valor liberado, na data do
+                DOU) e cada retorno informado à LAI um traço para baixo, na mesma escala.
+  Os dados vêm de inicio_dados.json, gerado por gerar_dados_inicio.py a partir da fsa.db
+  e carregado sob demanda (fora do pacote principal).
 */
 
-const S = { tinta: "#0B0D10", papel: "#FFFFFF", linha: "#D9DCE0", mudo: "#5B6068", sonar: "#00796B" };
+const S = { tinta: "#0B0D10", papel: "#FFFFFF", linha: "#D9DCE0", mudo: "#5B6068", sinal: "#FF3D2E", sinalTxt: "#C42A1E", sonar: "#00796B", noite: "#0B0D10", nevoa: "#AEB4BC" };
 const FONTE_UI = "'Archivo Variable','Archivo',sans-serif";
 const FONTE_NUM = "'IBM Plex Mono',monospace";
-// regra da Sonda: listas em ordem alfabética
-const alfa = (a, b) => String(a).localeCompare(String(b), "pt-BR", { sensitivity: "base" });
+const nf = (v) => Number(v).toLocaleString("pt-BR");
+const PAD = "clamp(16px, 4vw, 40px)";
 
-const BASES = [
-  ["Bilheteria das obras brasileiras lançadas em sala", "ANCINE, dados abertos (conjunto 28)"],
-  ["Contratos do Fundo Setorial do Audiovisual", "ANCINE, dados abertos (conjunto 22)"],
-  ["Incentivo fiscal, salas e circulação das obras", "base RIDAB"],
-  ["Receitas do FSA por fonte", "Relatórios de Gestão do FSA, 2019–2024"],
-  ["Retorno ao FSA por contrato de investimento, 2016–2025", "ANCINE, resposta a pedido de LAI"],
-];
-
-// leitura principal: 255 obras lançadas em 2016–2023; cortes na mediana do FSA liberado
-// (R$ 1,33 mi) e do público (2.538 espectadores). Taxa agregada = retorno / FSA liberado.
-const QUADRO = {
-  linhas: ["Acima da mediana", "Até a mediana"],
-  colunas: ["Público acima da mediana", "Público até a mediana"],
-  celulas: [[{ taxa: "10,5%", n: 76 }, { taxa: "5,0%", n: 51 }], [{ taxa: "9,8%", n: 50 }, { taxa: "3,4%", n: 78 }]],
-};
-
-function abertura() {
-  const q = new URLSearchParams(window.location.hash.split("?")[1] || "");
-  return q.get("abertura") === "pergunta" ? "pergunta" : "achado";
+function variacao() {
+  const v = new URLSearchParams(window.location.hash.split("?")[1] || "").get("v");
+  return ["sonar", "titulos", "sismo"].includes(v) ? v : "sonar";
 }
 
-function Link({ para, ir, children }) {
+function useDados() {
+  const [d, setD] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    import("./inicio_dados.json").then((m) => vivo && setD(m.default || m)).catch(() => {});
+    return () => { vivo = false; };
+  }, []);
+  return d;
+}
+
+function Botao({ ir, escuro }) {
   return (
-    <a href={`#/${para}`} onClick={(e) => { e.preventDefault(); ir(para); }}
-      style={{ color: S.sonar, textDecoration: "underline", textUnderlineOffset: 3, textDecorationThickness: 1 }}>{children}</a>
+    <button type="button" onClick={() => ir("explorar/mesa")}
+      style={{ minHeight: 50, padding: "0 24px", border: escuro ? `1px solid ${S.papel}` : "none", background: escuro ? S.papel : S.tinta, color: escuro ? S.tinta : S.papel, fontFamily: FONTE_UI, fontWeight: 700, fontSize: 17, cursor: "pointer", alignSelf: "flex-start" }}>
+      Comece a explorar →
+    </button>
   );
 }
 
-function Quadro() {
-  const th = { padding: "10px 14px", fontSize: 14, fontWeight: 600, color: S.mudo, textAlign: "left", verticalAlign: "bottom" };
-  const td = { padding: "12px 14px", borderTop: `1px solid ${S.linha}` };
+/* ——— 1. Sonar ——— */
+function Sonar({ d, ir }) {
+  const pontos = useMemo(() => {
+    if (!d) return [];
+    const [a0, a1] = [2009, 2025];
+    return d.obras.map(([ano, lp, f, ang]) => {
+      const r = 40 + ((ano - a0) / (a1 - a0)) * 440 + ((ang * 7) % 13) - 6; // anel do ano, com leve dispersão
+      const t = (ang / 360) * Math.PI * 2;
+      return { x: 500 + r * Math.cos(t), y: 500 + r * Math.sin(t), r: 0.8 + Math.max(lp - 2, 0) * 1.25, f };
+    }).sort((a, b) => a.f - b.f); // obras com FSA por cima
+  }, [d]);
+  const nFsa = d ? d.obras.filter((o) => o[2]).length : null;
+  const anos = [2010, 2015, 2020, 2025];
   return (
-    <figure style={{ margin: "8px 0 4px" }}>
-      <table style={{ borderCollapse: "collapse", width: "100%", fontFamily: FONTE_UI }}>
-        <thead>
-          <tr>
-            <th scope="col" style={th}>Investimento do FSA na obra</th>
-            {QUADRO.colunas.map((c) => <th key={c} scope="col" style={th}>{c}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {QUADRO.linhas.map((l, i) => (
-            <tr key={l}>
-              <th scope="row" style={{ ...td, fontSize: 15, fontWeight: 600, textAlign: "left" }}>{l}</th>
-              {QUADRO.celulas[i].map((c, j) => (
-                <td key={j} style={td}>
-                  <span style={{ fontFamily: FONTE_NUM, fontSize: 24, fontWeight: 600 }}>{c.taxa}</span>
-                  <span style={{ display: "block", fontSize: 13.5, color: S.mudo }}>{c.n} obras</span>
-                </td>
-              ))}
-            </tr>
+    <section style={{ background: S.noite, color: S.papel }}>
+      <style>{`
+        @media (prefers-reduced-motion: no-preference) { @keyframes varre { to { transform: rotate(360deg); } } .varredura { animation: varre 14s linear infinite; transform-origin: 500px 500px; } }
+        .sonar-grade { display: grid; grid-template-columns: minmax(280px, 5fr) 7fr; align-items: center; gap: 24px; }
+        @media (max-width: 860px) { .sonar-grade { grid-template-columns: 1fr; } .sonar-grade > svg { order: -1; } }
+      `}</style>
+      <div className="sonar-grade" style={{ maxWidth: 1280, margin: "0 auto", padding: `32px ${PAD} 40px` }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          <h1 style={{ margin: 0, fontWeight: 750, fontSize: "clamp(30px, 3.4vw, 44px)", lineHeight: 1.1 }}>
+            Um instrumento para ler o audiovisual brasileiro pelos seus dados públicos
+          </h1>
+          <p style={{ margin: 0, fontSize: 17.5, lineHeight: 1.6, color: "#D5D9DF", maxWidth: 460 }}>
+            A Sonda liga, obra a obra, os contratos do Fundo Setorial do Audiovisual, a bilheteria, o retorno ao fundo e o parque
+            exibidor, para que pesquisadores formulem e testem perguntas sobre a política audiovisual.
+          </p>
+          <Botao ir={ir} escuro />
+          <p style={{ margin: "12px 0 0", fontSize: 13.5, lineHeight: 1.55, color: S.nevoa, maxWidth: 460 }}>
+            Na imagem, cada ponto é uma obra brasileira lançada em sala entre 2009 e 2025{d ? ` (${nf(d.obras.length)} obras)` : ""}. A distância
+            do centro indica o ano de lançamento e o tamanho, o público. Em vermelho, as {nFsa ? nf(nFsa) : "…"} que têm contrato com o FSA.
+            Fontes: ANCINE, dados abertos (conjuntos 22 e 28).
+          </p>
+        </div>
+        <svg viewBox="0 0 1000 1000" role="img" aria-label="Radar das obras brasileiras lançadas em sala, por ano e público" style={{ width: "100%", maxHeight: "82vh" }}>
+          <defs>
+            <radialGradient id="fundo" cx="50%" cy="50%" r="50%"><stop offset="0" stopColor="#14322F" /><stop offset="1" stopColor={S.noite} /></radialGradient>
+            <linearGradient id="feixe" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#00B39F" stopOpacity="0" /><stop offset="1" stopColor="#00B39F" stopOpacity=".28" /></linearGradient>
+          </defs>
+          <circle cx="500" cy="500" r="490" fill="url(#fundo)" />
+          {anos.map((a) => {
+            const r = 40 + ((a - 2009) / 16) * 440;
+            return (
+              <g key={a}>
+                <circle cx="500" cy="500" r={r} fill="none" stroke="#2A4743" strokeWidth="1" />
+                <text x={500 + 6} y={500 - r - 6} fill="#6F8F8A" fontSize="18" fontFamily={FONTE_NUM}>{a}</text>
+              </g>
+            );
+          })}
+          <line x1="10" y1="500" x2="990" y2="500" stroke="#1F3A37" /><line x1="500" y1="10" x2="500" y2="990" stroke="#1F3A37" />
+          <path className="varredura" d="M500 500 L990 500 A490 490 0 0 0 846.5 153.5 Z" fill="url(#feixe)" />
+          {pontos.map((p, i) => (
+            <circle key={i} cx={p.x.toFixed(1)} cy={p.y.toFixed(1)} r={p.r.toFixed(2)} fill={p.f ? S.sinal : "#8FA6A2"} fillOpacity={p.f ? 0.95 : 0.45} />
           ))}
-        </tbody>
-      </table>
-      <figcaption style={{ marginTop: 10, fontSize: 14, lineHeight: 1.55, color: S.mudo }}>
-        Taxa agregada de retorno ao FSA (soma dos retornos dividida pela soma do investimento liberado) de 255 obras
-        lançadas em sala entre 2016 e 2023, separadas pela mediana do investimento (R$ 1,33 milhão) e do público
-        (2.538 espectadores). Fontes: ANCINE, contratos do FSA (dados abertos, conjunto 22), bilheteria (conjunto 28) e
-        retorno por contrato obtido por Lei de Acesso à Informação (protocolo 01481.000708/2026-13).
-      </figcaption>
-    </figure>
+        </svg>
+      </div>
+    </section>
+  );
+}
+
+/* ——— 2. Títulos ——— */
+function Titulos({ d, ir }) {
+  const nFsa = d ? d.titulos.filter((t) => t[1]).length : null;
+  return (
+    <section>
+      <style>{`
+        .muro span { transition: color .15s; }
+        .muro span:hover { color: ${S.sinalTxt}; }
+      `}</style>
+      <div aria-hidden="true" className="muro" style={{ position: "relative", height: "min(66vh, 620px)", overflow: "hidden", padding: `20px ${PAD} 0`, fontFamily: FONTE_UI, fontSize: 14, lineHeight: 1.5, textAlign: "justify", hyphens: "auto" }}>
+        {d && d.titulos.map(([t, f], i) => (
+          <span key={i} style={{ color: f ? S.tinta : "#B4B9C0", fontWeight: f ? 600 : 400 }}>{t}<span style={{ color: "#D0D4D9" }}> · </span></span>
+        ))}
+        <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 160, background: "linear-gradient(rgba(255,255,255,0), #FFFFFF)", pointerEvents: "none" }} />
+      </div>
+      <div style={{ maxWidth: 1280, margin: "0 auto", padding: `8px ${PAD} 48px`, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "20px 64px", alignItems: "end" }}>
+        <h1 style={{ margin: 0, fontWeight: 750, fontSize: "clamp(28px, 3.2vw, 42px)", lineHeight: 1.12 }}>
+          {d ? nf(d.titulos.length) : "Todas as"} obras brasileiras lançadas em sala. {nFsa ? nf(nFsa) : "Parte delas"} com contrato do Fundo Setorial do Audiovisual.
+        </h1>
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <p style={{ margin: 0, fontSize: 17.5, lineHeight: 1.6 }}>
+            A Sonda liga cada uma dessas obras ao seu financiamento, ao seu público e ao que devolveu ao fundo, a partir de bases
+            públicas da ANCINE documentadas com fonte e versão.
+          </p>
+          <Botao ir={ir} />
+          <p style={{ margin: 0, fontSize: 13.5, color: S.mudo, lineHeight: 1.5 }}>
+            Títulos em ordem alfabética; em negrito, as obras com contrato do FSA. Fontes: ANCINE, dados abertos (conjuntos 22 e 28), lançamentos de 2009 a 2025.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ——— 3. Sismo ——— */
+function Sismo({ d, ir }) {
+  const W = 1600, H = 560, eixo = 330, a0 = 2009, a1 = 2026, esc = 290 / 7500; // R$ mil → px (maior contrato: R$ 7,5 mi)
+  const x = (t) => 40 + ((t - a0) / (a1 - a0)) * (W - 80);
+  const tot = useMemo(() => d && {
+    inv: d.investido.reduce((s, [, v]) => s + v, 0) / 1e6, nInv: d.investido.length,
+    ret: d.retorno.reduce((s, [, v]) => s + v, 0) / 1e3, nRet: d.retorno.length,
+  }, [d]);
+  const anos = [];
+  for (let a = 2010; a <= 2025; a += 5) anos.push(a);
+  return (
+    <section>
+      <div style={{ padding: `8px 0 0` }}>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Contratos do FSA (para cima) e retornos ao fundo (para baixo), na mesma escala, 2009 a 2025" style={{ width: "100%", display: "block" }}>
+          {d && d.investido.map(([t, v], i) => <line key={`i${i}`} x1={x(t).toFixed(1)} x2={x(t).toFixed(1)} y1={eixo} y2={(eixo - v * esc).toFixed(1)} stroke={S.tinta} strokeOpacity=".42" strokeWidth="1" />)}
+          {d && d.retorno.map(([t, v], i) => <line key={`r${i}`} x1={x(t).toFixed(1)} x2={x(t).toFixed(1)} y1={eixo} y2={(eixo + Math.max(v * esc, 1.5)).toFixed(1)} stroke={S.sinal} strokeWidth="1.4" />)}
+          <line x1="40" x2={W - 40} y1={eixo} y2={eixo} stroke={S.tinta} strokeWidth="1.5" />
+          {anos.map((a) => (
+            <g key={a}>
+              <line x1={x(a)} x2={x(a)} y1={eixo} y2={eixo + 8} stroke={S.tinta} />
+              <text x={x(a)} y={eixo + 30} textAnchor="middle" fontFamily={FONTE_NUM} fontSize="17" fill={S.mudo}>{a}</text>
+            </g>
+          ))}
+          {tot && (
+            <>
+              <text x="56" y="48" fontFamily={FONTE_UI} fontSize="22" fontWeight="700" fill={S.tinta}>R$ {tot.inv.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} bilhões liberados</text>
+              <text x="56" y="74" fontFamily={FONTE_UI} fontSize="17" fill={S.mudo}>{nf(tot.nInv)} contratos do FSA, um traço por contrato, na data de publicação no DOU</text>
+              <text x="56" y={eixo + 84} fontFamily={FONTE_UI} fontSize="22" fontWeight="700" fill={S.sinalTxt}>R$ {tot.ret.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} milhões devolvidos ao fundo</text>
+              <text x="56" y={eixo + 110} fontFamily={FONTE_UI} fontSize="17" fill={S.mudo}>{nf(tot.nRet)} contratos com retorno informado pela ANCINE, 2016–2025,</text>
+              <text x="56" y={eixo + 134} fontFamily={FONTE_UI} fontSize="17" fill={S.mudo}>um traço por contrato, na mesma escala</text>
+            </>
+          )}
+        </svg>
+      </div>
+      <div style={{ maxWidth: 1280, margin: "0 auto", padding: `12px ${PAD} 48px`, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "20px 64px", alignItems: "start" }}>
+        <h1 style={{ margin: 0, fontWeight: 750, fontSize: "clamp(28px, 3.2vw, 40px)", lineHeight: 1.12 }}>
+          O que o Fundo Setorial do Audiovisual investe nas obras, e o que volta
+        </h1>
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <p style={{ margin: 0, fontSize: 17.5, lineHeight: 1.6 }}>
+            A Sonda reúne contratos, bilheteria, retorno ao fundo e parque exibidor em bases ligadas obra a obra, com fonte,
+            versão e ressalvas, para que essa e outras perguntas sobre a política audiovisual possam ser verificadas.
+          </p>
+          <Botao ir={ir} />
+          <p style={{ margin: 0, fontSize: 13.5, color: S.mudo, lineHeight: 1.5 }}>
+            Fontes: ANCINE, contratos do FSA (dados abertos, conjunto 22) e retorno por contrato obtido por Lei de Acesso à
+            Informação (protocolo 01481.000708/2026-13), posicionado na data de exibição informada. O retorno só cobre
+            2016–2025 e parte dos contratos; a comparação direta exige os recortes descritos em Análises › Retorno ao FSA por obra.
+          </p>
+        </div>
+      </div>
+    </section>
   );
 }
 
 export function Inicio({ ir }) {
-  const v = abertura();
-  const col = { maxWidth: 680, display: "flex", flexDirection: "column", gap: 22 };
-  const p = { margin: 0, fontSize: 18, lineHeight: 1.7 };
-  const h2 = { margin: "18px 0 0", fontSize: 21, fontWeight: 700, lineHeight: 1.3 };
-  return (
-    <article style={{ ...col, fontFamily: FONTE_UI, color: S.tinta, padding: "8px 0 32px" }}>
-      {v === "achado" ? (
-        <>
-          <h1 style={{ margin: 0, fontWeight: 750, fontSize: "clamp(28px, 3.6vw, 38px)", lineHeight: 1.15 }}>
-            O retorno ao Fundo Setorial do Audiovisual acompanha o público das obras, não o tamanho do investimento
-          </h1>
-          <p style={p}>
-            Entre as obras lançadas em sala de 2016 a 2023 com investimento do FSA, as que tiveram público acima da mediana
-            devolveram ao fundo, proporcionalmente, de duas a três vezes mais que as de público menor, tenham recebido muito ou pouco investimento. O volume
-            investido, isoladamente, quase não se associa à taxa de retorno (correlação de postos de 0,06, contra 0,42 para o público).
-          </p>
-          <Quadro />
-          <p style={p}>
-            Esse resultado não está em nenhum relatório oficial. Ele só pôde ser medido quando três bases produzidas
-            separadamente, os contratos do fundo, a bilheteria das obras e o retorno por contrato obtido por Lei de Acesso
-            à Informação, foram ligadas obra a obra. A leitura completa, com as ressalvas, está
-            em <Link para="analises/retorno" ir={ir}>Análises › Retorno ao FSA por obra</Link>.
-          </p>
-        </>
-      ) : (
-        <>
-          <h1 style={{ margin: 0, fontWeight: 750, fontSize: "clamp(28px, 3.6vw, 38px)", lineHeight: 1.15 }}>
-            O Fundo Setorial do Audiovisual recupera o que investe nas obras?
-          </h1>
-          <p style={p}>
-            A pergunta é antiga e a resposta costuma vir em forma de declaração. Respondê-la com evidência exige reunir
-            informações que a administração pública produz em lugares diferentes: os contratos de investimento do fundo, o
-            desempenho das obras nas salas e os valores efetivamente devolvidos ao FSA, que só se tornaram públicos, contrato
-            a contrato, por meio de um pedido de Lei de Acesso à Informação.
-          </p>
-          <p style={p}>Na Sonda, o caminho tem três passos:</p>
-          <ol style={{ ...p, paddingLeft: 24, display: "flex", flexDirection: "column", gap: 8 }}>
-            <li>em <Link para="explorar/mesa" ir={ir}>Explorar</Link>, recorte os contratos do FSA pelo período, pela linha de ação ou pela UF;</li>
-            <li>verifique quantas dessas obras encontram correspondência na bilheteria e no retorno ao fundo, e quantas ficam sem par;</li>
-            <li>compare o investimento, o público e o retorno de cada obra em <Link para="analises/retorno" ir={ir}>Análises › Retorno ao FSA por obra</Link>.</li>
-          </ol>
-        </>
-      )}
-
-      <h2 style={h2}>O que a Sonda faz</h2>
-      <p style={p}>
-        A Sonda é a plataforma de dados do Observatório de Dados e Políticas do Audiovisual da Universidade Federal
-        Fluminense. Ela documenta bases públicas sobre o fomento e o mercado audiovisual e as relaciona por chaves comuns,
-        como o Certificado de Produto Brasileiro das obras, o CNPJ dos agentes e o número dos contratos. Cada recorte informa
-        quanto encontrou correspondência em outra base e quanto ficou sem par, e cada tabela sai com a citação da fonte e da
-        versão lida. Os critérios de ligação e as regras de cálculo estão descritos em <Link para="sobre/agregadora" ir={ir}>Sobre</Link>.
-      </p>
-      <p style={p}>
-        A plataforma serve a perguntas de naturezas diferentes. É possível montar recortes próprios
-        em <Link para="explorar/mesa" ir={ir}>Explorar</Link>, partir de leituras já documentadas
-        em <Link para="analises/investimento" ir={ir}>Análises</Link>, comparar séries anuais de bases distintas
-        em <Link para="cruzar/series" ir={ir}>Cruzar bases</Link> e, quando a base necessária ainda não estiver aqui,
-        pedi-la ou compartilhá-la em <Link para="pedidos/fila" ir={ir}>Pedidos de base</Link>.
-      </p>
-
-      <h2 style={h2}>Bases disponíveis</h2>
-      <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
-        {[...BASES].sort((a, b) => alfa(a[0], b[0])).map(([b, f]) => (
-          <li key={b} style={{ padding: "9px 0", borderBottom: `1px solid ${S.linha}`, fontSize: 16.5, lineHeight: 1.45 }}>
-            {b} <span style={{ color: S.mudo, fontSize: 15 }}>· {f}</span>
-          </li>
-        ))}
-      </ul>
-      <p style={{ ...p, fontSize: 16 }}>
-        Versões, datas e downloads estão no <Link para="bases/catalogo" ir={ir}>Catálogo de bases</Link>.
-      </p>
-
-      <div style={{ paddingTop: 6 }}>
-        <button type="button" onClick={() => ir("explorar/mesa")}
-          style={{ minHeight: 50, padding: "0 24px", border: "none", background: S.tinta, color: S.papel, fontFamily: FONTE_UI, fontWeight: 700, fontSize: 17, cursor: "pointer" }}>
-          Comece a explorar →
-        </button>
-      </div>
-    </article>
-  );
+  const d = useDados();
+  const v = variacao();
+  const C = { sonar: Sonar, titulos: Titulos, sismo: Sismo }[v];
+  return <div style={{ fontFamily: FONTE_UI, color: S.tinta }}><C d={d} ir={ir} /></div>;
 }

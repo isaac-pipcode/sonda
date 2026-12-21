@@ -2261,7 +2261,7 @@ export default function SondaApp() {
         </nav>
       )}
 
-      <main style={{ maxWidth: 1280, margin: "0 auto", padding: "28px clamp(16px, 4vw, 40px) 64px" }}>
+      <main style={aid === "inicio" ? { margin: 0, padding: 0 } : { maxWidth: 1280, margin: "0 auto", padding: "28px clamp(16px, 4vw, 40px) 64px" }}>
         <div className="view" key={`${rota}?${query}`}><LimiteDeErro><Atual ir={ir} /></LimiteDeErro></div>
       </main>
       <LimiteDeErro><Gaveta ir={ir} /></LimiteDeErro>
