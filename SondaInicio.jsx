@@ -5,8 +5,8 @@ import React, { useMemo } from "react";
   ======================
   Apresenta a Sonda como agregadora de dados do Observatório de Dados e Políticas do
   Audiovisual (UFF) e encaminha para a mesa de recorte ("Comece a explorar").
-  A imagem é abstrata, de propósito: colunas sem nome (as bases) atravessadas por fios
-  (as ligações entre registros). Não representa dados reais; é gerada por um sorteio
+  A imagem é abstrata, de propósito, e retoma o isótipo da Sonda: prumos tracejados
+  (as bases) atravessados por fios de pontos (as ligações entre registros). Não representa dados reais; é gerada por um sorteio
   com semente fixa, para sair sempre igual. Os dados reais ficam nas telas de trabalho.
 */
 
@@ -33,32 +33,60 @@ function feixe(r, nucleos) {
   return Math.min(1, Math.max(0, c + g));
 }
 
-const W = 1600, H = 560, TOPO = 40, ALT = 480, COLUNAS = 6, FIOS = 340;
+const W = 1600, H = 560, TOPO = 40, ALT = 480, COLUNAS = 6, FIOS = 150;
+const C = { fio: "#8A909A", sonda: "#00C2A8" }; // as cores do isótipo: linhas cinza, prumo verde, sinal vermelho
 
+// Os fios são desenhados como fileiras de pontos (traço de comprimento zero com ponta
+// redonda), como as linhas do isótipo; as colunas são prumos tracejados, como o eixo
+// vertical da marca; alguns fios em vermelho terminam num ponto maior, o "sinal".
 function Fios() {
-  const caminhos = useMemo(() => {
+  const g = useMemo(() => {
     const r = sorteio(2026);
     const nucleos = Array.from({ length: COLUNAS }, () => Array.from({ length: 3 + Math.floor(r() * 3) }, () => r()));
     const x = (i) => 60 + i * ((W - 120) / (COLUNAS - 1));
-    const out = [];
+    const fios = [], sinais = [];
     for (let k = 0; k < COLUNAS - 1; k++) {
       for (let i = 0; i < FIOS; i++) {
         const y1 = TOPO + (r() < 0.25 ? r() : feixe(r, nucleos[k])) * ALT;
         const y2 = TOPO + (r() < 0.25 ? r() : feixe(r, nucleos[k + 1])) * ALT;
-        const x1 = x(k) + 4, x2 = x(k + 1) - 4, m = (x1 + x2) / 2;
-        out.push({ d: `M${x1} ${y1.toFixed(1)} C${m} ${y1.toFixed(1)} ${m} ${y2.toFixed(1)} ${x2} ${y2.toFixed(1)}`, realce: r() < 0.012 });
+        const x1 = x(k), x2 = x(k + 1), m = (x1 + x2) / 2;
+        const realce = r() < 0.014;
+        fios.push({ d: `M${x1} ${y1.toFixed(1)} C${m} ${y1.toFixed(1)} ${m} ${y2.toFixed(1)} ${x2} ${y2.toFixed(1)}`, realce, fase: (r() * 11).toFixed(1) });
+        if (realce) sinais.push({ x: x2, y: y2 });
       }
     }
-    return { out, xs: Array.from({ length: COLUNAS }, (_, i) => x(i)) };
+    return { fios, sinais, xs: Array.from({ length: COLUNAS }, (_, i) => x(i)) };
   }, []);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid slice"
       style={{ width: "100%", height: "clamp(320px, 52vw, 620px)", display: "block" }}>
-      {caminhos.out.map((c, i) => (
-        <path key={i} d={c.d} fill="none" stroke={c.realce ? S.sinal : S.sonar} strokeOpacity={c.realce ? 0.85 : 0.16} strokeWidth={c.realce ? 1.4 : 0.9} />
+      {g.fios.filter((f) => !f.realce).map((f, i) => (
+        <path key={i} d={f.d} fill="none" stroke={C.fio} strokeOpacity=".42" strokeWidth="3.2" strokeLinecap="round" strokeDasharray="0 11" strokeDashoffset={f.fase} />
       ))}
-      {caminhos.xs.map((x) => <rect key={x} x={x - 4} y={TOPO} width="8" height={ALT} fill={S.tinta} />)}
+      {g.xs.map((x) => <line key={x} x1={x} x2={x} y1={TOPO - 24} y2={TOPO + ALT + 24} stroke={C.sonda} strokeWidth="2.4" strokeDasharray="6 8" />)}
+      {g.fios.filter((f) => f.realce).map((f, i) => (
+        <path key={`s${i}`} d={f.d} fill="none" stroke={S.sinal} strokeWidth="4.2" strokeLinecap="round" strokeDasharray="0 10" />
+      ))}
+      {g.sinais.map((p, i) => <circle key={i} cx={p.x} cy={p.y.toFixed(1)} r="9" fill={S.sinal} />)}
     </svg>
+  );
+}
+
+// Barra de logos das instituições. Espaços reservados até chegarem os arquivos oficiais
+// (SVG ou PNG com fundo transparente); a lista fica em ordem alfabética.
+const INSTITUICOES = ["Observatório de Dados e Políticas do Audiovisual", "Sonda", "Universidade Federal Fluminense"];
+
+function BarraDeLogos() {
+  return (
+    <section aria-label="Instituições" style={{ borderTop: "1px solid #D9DCE0" }}>
+      <ul style={{ maxWidth: 1280, margin: "0 auto", padding: `28px ${PAD}`, listStyle: "none", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "20px 48px", boxSizing: "border-box" }}>
+        {[...INSTITUICOES].sort((a, b) => a.localeCompare(b, "pt-BR")).map((n) => (
+          <li key={n} style={{ height: 56, minWidth: 140, padding: "0 16px", display: "flex", alignItems: "center", justifyContent: "center", border: "1px dashed #8A909A", color: "#5B6068", fontSize: 13, textAlign: "center" }}>
+            logo: {n}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -81,7 +109,8 @@ export function Inicio({ ir }) {
           </button>
         </div>
       </section>
-      <div style={{ padding: "16px 0 48px" }}><Fios /></div>
+      <div style={{ padding: "16px 0 40px" }}><Fios /></div>
+      <BarraDeLogos />
     </div>
   );
 }
