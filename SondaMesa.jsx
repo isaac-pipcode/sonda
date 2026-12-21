@@ -30,10 +30,13 @@ const mi = (v) => {
 };
 const fmtCifra = (c) => (c.formato === "reais" ? mi(c.valor) : c.formato === "pct" ? `${nf(c.valor, 1)}%` : nf(c.valor));
 const msgErro = (e) => String(e?.message || e);
+// regra da Sonda: listas, menus e seletores em ordem alfabética (rankings dizem o critério)
+const alfa = (a, b) => String(a).localeCompare(String(b), "pt-BR", { sensitivity: "base", numeric: true });
 
 // colunas: como formatar cada uma na tabela (as demais saem como texto)
 const FMT_COL = {
-  contratado: mi, liberado: mi, renda: mi, fsa_contratado: mi,
+  contratado: mi, liberado: mi, renda: mi, fsa_contratado: mi, fsa_liberado: mi, retorno_fsa: mi,
+  taxa_retorno: (v) => (v == null ? "—" : `${nf(v * 100, 1)}%`),
   publico: nf, n_incentivos: nf, n_contratos: nf, salas: nf, assentos: nf, populacao: nf, n_agentes: nf,
   razao: (v) => nf(v, 2), salas_100mil: (v) => nf(v, 2),
 };
@@ -42,19 +45,19 @@ const MONO = new Set(["cnpj", "cpb"]);
 
 // recortes de partida: o que a pesquisa costuma perguntar primeiro
 export const PARTIDAS = {
-  retorno: { rot: "Retorno do investimento por obra", ent: "obras", f: { fomento: "fsa" }, ordem: "fsa_contratado", grupo: "regime", medida: "razao" },
+  retorno: { rot: "Retorno do investimento por obra", ent: "obras", f: { fomento: "fsa", retorno: "com" }, ordem: "retorno_fsa", grupo: "porte", medida: "taxa_retorno" },
   ro: { rot: "Rondônia: salas, produtoras e contratos", ent: "municipios", f: { uf: "RO" }, ordem: "salas", grupo: "municipio", medida: "salas" },
   rj: { rot: "Produtoras fluminenses", ent: "agentes", f: { uf: "RJ" }, ordem: "n_contratos", grupo: "municipio", medida: "contratos" },
   livre: { rot: "Recorte livre", ent: "contratos", f: {}, ordem: "contratado", grupo: "ano", medida: "contratado" },
 };
 // filtros aceitos por entidade (os mesmos da API; /api/mesa os confirma)
 const FILTROS_ENT = {
-  contratos: ["uf", "anos", "chamada", "lig", "texto"], obras: ["uf", "anos", "tipo", "fomento", "texto"],
+  contratos: ["uf", "anos", "chamada", "lig", "texto"], obras: ["uf", "anos", "tipo", "fomento", "retorno", "texto"],
   agentes: ["uf", "municipio", "nivel", "comfsa", "texto"], municipios: ["uf", "texto"],
 };
 const UFS = "AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split(" ");
 const ROT_FOMENTO = { fsa: "com FSA", so: "só FSA", ambos: "FSA + incentivo fiscal", sem: "sem FSA" };
-const ROT_GRUPO = { regime: "regime de fomento", ano: "ano", tipo: "tipo", uf: "UF", chamada: "chamada", obra: "ligação com obra", municipio: "município", nivel: "nível", fsa: "com ou sem FSA" };
+const ROT_GRUPO = { regime: "regime de fomento", ano: "ano", tipo: "tipo", uf: "UF", chamada: "chamada", obra: "ligação com obra", municipio: "município", nivel: "nível", fsa: "com ou sem FSA", porte: "custo × público" };
 
 export function abrirFicha(entidade, id) {
   window.dispatchEvent(new CustomEvent("sonda:ficha", { detail: { entidade, id } }));
@@ -190,7 +193,7 @@ function Campo({ k, f, set, meta }) {
     <label className="campo">{rot}
       <select value={v} onChange={(e) => set(id, e.target.value)}>
         <option value="">{todas}</option>
-        {ops.map(([val, txt]) => <option key={val} value={val}>{txt}</option>)}
+        {[...ops].sort((a, b) => alfa(a[1], b[1])).map(([val, txt]) => <option key={val} value={val}>{txt}</option>)}
       </select>
     </label>
   );
@@ -204,6 +207,7 @@ function Campo({ k, f, set, meta }) {
   if (k === "chamada") return sel("chamada", "Chamada", (meta?.chamadas || []).map((c) => [c, c]));
   if (k === "tipo") return sel("tipo", "Tipo de obra", (meta?.tipos || []).map((t) => [t, t.toLowerCase()]));
   if (k === "fomento") return sel("fomento", "Fomento", Object.entries(ROT_FOMENTO));
+  if (k === "retorno") return sel("retorno", "Retorno ao FSA (LAI)", [["com", "com retorno informado"], ["sem", "sem retorno informado"]]);
   if (k === "lig") return sel("lig", "Ligação com obra", [["com", "ligados a uma obra"], ["sem", "sem obra"]]);
   if (k === "nivel") return sel("nivel", "Nível na ANCINE", ["1", "2", "3", "4", "5"].map((n) => [n, `nível ${n}`]));
   if (k === "municipio") return <label className="campo">Município<input value={v} placeholder="Niterói" onChange={(e) => set("municipio", e.target.value, true)} /></label>;
@@ -284,6 +288,8 @@ function Tabela({ r, ordem, desc, aoOrdenar, aoPagina }) {
 function fmtMedida(m, v) {
   if (v == null) return "—";
   if (m === "razao") return nf(v, 2);
+  if (m === "taxa_retorno") return `${nf(v * 100, 1)}%`;
+  if (m === "retorno") return mi(v);
   if (["contratado", "liberado", "renda", "fsa"].includes(m)) return mi(v);
   return nf(v);
 }
@@ -293,7 +299,7 @@ function Grafico({ g }) {
   const mx = Math.max(...g.barras.map((b) => b.valor || 0)) || 1;
   return (
     <>
-      <p className="sub" style={{ marginTop: 4 }}>{g.rotulo} por {ROT_GRUPO[g.grupo] || g.grupo}{g.cortado ? " · os 30 maiores grupos" : ""}. Os números saem do mesmo recorte da tabela.</p>
+      <p className="sub" style={{ marginTop: 4 }}>{g.rotulo} por {ROT_GRUPO[g.grupo] || g.grupo}{g.cortado ? " · os 30 maiores grupos" : ""}. Ordem: {g.ordem === "cronológica" || g.grupo === "ano" ? "cronológica" : `por ${g.rotulo.toLowerCase()}, do maior para o menor`}. Os números saem do mesmo recorte da tabela.</p>
       <div className="grafico" role="img" aria-label={`${g.rotulo} por ${ROT_GRUPO[g.grupo] || g.grupo}: ${g.barras.slice(0, 5).map((b) => `${b.grupo} ${fmtMedida(g.medida, b.valor)}`).join("; ")}`}>
         {g.barras.map((b) => (
           <div key={String(b.grupo)} className="gl">
@@ -434,7 +440,7 @@ export function Explorar({ ir }) {
     <div className="sm">
       <div className="partidas" role="group" aria-label="Recortes de partida">
         <span>Comece por</span>
-        {Object.entries(PARTIDAS).map(([k, p]) => (
+        {Object.entries(PARTIDAS).sort((a, b) => alfa(a[1].rot, b[1].rot)).map(([k, p]) => (
           <button key={k} type="button" className="chip" aria-pressed={st.partida === k} onClick={() => mudar(estadoDaPartida(k))}>{p.rot}</button>
         ))}
       </div>
@@ -486,12 +492,12 @@ export function Explorar({ ir }) {
                   <>
                     <label className="campo">Agrupar por
                       <select value={res.grafico.grupo} onChange={(e) => mudar({ ...st, grupo: e.target.value })}>
-                        {res.grafico.grupos.map((g) => <option key={g} value={g}>{ROT_GRUPO[g] || g}</option>)}
+                        {[...res.grafico.grupos].sort((a, b) => alfa(ROT_GRUPO[a] || a, ROT_GRUPO[b] || b)).map((g) => <option key={g} value={g}>{ROT_GRUPO[g] || g}</option>)}
                       </select>
                     </label>
                     <label className="campo">Medida
                       <select value={res.grafico.medida} onChange={(e) => mudar({ ...st, medida: e.target.value })}>
-                        {Object.entries(res.grafico.medidas).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                        {Object.entries(res.grafico.medidas).sort((a, b) => alfa(a[1], b[1])).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                       </select>
                     </label>
                   </>
@@ -510,7 +516,7 @@ export function Explorar({ ir }) {
                 : <Grafico g={res.grafico} />}
               <details className="ress">
                 <summary>Ressalvas deste recorte ({res.ressalvas.length})</summary>
-                <ul>{res.ressalvas.map((t) => <li key={t}>{t}</li>)}</ul>
+                <ul>{[...res.ressalvas].sort(alfa).map((t) => <li key={t}>{t}</li>)}</ul>
                 <p className="meta">Base de pesquisa FSA, versão <span className="mono">sha256 {(res.versao_base || "").slice(0, 16)}</span>.</p>
               </details>
               {salvar && <SalvarRecorte r={res} params={params} aoFechar={() => setSalvar(false)} />}
@@ -683,7 +689,8 @@ const apoiados = () => { try { return JSON.parse(localStorage.getItem(CHAVE_APOI
 export function Pedidos() {
   const [lista, setLista] = useState(null);
   const [erro, setErro] = useState(null);
-  const [form, setForm] = useState({ pergunta: "", entidade: "", chave: "", fonte: "", autor: "", contato: "" });
+  const VAZIO = { tipo: "pedido", pergunta: "", entidade: "", chave: "", fonte: "", autor: "", contato: "" };
+  const [form, setForm] = useState(VAZIO);
   const [envio, setEnvio] = useState({});
   const [meus, setMeus] = useState(apoiados);
   const realce = paramHash("pedido");
@@ -708,25 +715,26 @@ export function Pedidos() {
     try {
       const novo = (await SondaAPI.pedir(form)).dados;
       setLista((L) => [novo, ...(L || [])]);
-      setForm({ pergunta: "", entidade: "", chave: "", fonte: "", autor: "", contato: "" });
-      setEnvio({ ok: "Pedido registrado na fila." });
+      setForm({ ...VAZIO, tipo: form.tipo });
+      setEnvio({ ok: form.tipo === "oferta" ? "Base registrada. A equipe da Sonda entrará em contato." : "Pedido registrado na fila." });
     } catch (e) { setEnvio({ erro: msgErro(e) }); }
   };
   const campo = (k) => ({ value: form[k], onChange: (e) => setForm({ ...form, [k]: e.target.value }) });
 
   return (
     <div className="sm">
-      <h1>Pedidos de base</h1>
-      <p className="sub">Quando nenhuma base fecha um elo, o pesquisador descreve a base que falta. A fila é pública: quem chega com a mesma necessidade apoia o pedido, e a equipe da Sonda ordena a ingestão pela demanda.</p>
+      <h1>Pedidos e compartilhamento de bases</h1>
+      <p className="sub">Este é o espaço em que pesquisadoras e pesquisadores solicitam bases de dados que ainda não estão na Sonda, e em que podem compartilhar as bases que já reuniram. Os pedidos formam uma fila pública: quem tem a mesma necessidade apoia o pedido, e a equipe da Sonda ordena a coleta, o tratamento e a publicação pela demanda. As bases compartilhadas passam pela mesma curadoria (documentação, chaves de ligação, ressalvas) antes de serem abertas a todos.</p>
       {erro && <p role="alert" className="erro">{erro}</p>}
       {!lista && !erro && <p role="status" className="sub">Lendo a fila…</p>}
+      {lista && lista.length > 0 && <p className="meta" style={{ margin: "4px 0 0" }}>Ordem da fila: número de apoios, do maior para o menor; em caso de empate, o pedido mais antigo primeiro.</p>}
       <div style={{ margin: "8px 0 32px" }}>
         {(lista || []).map((p) => (
           <div key={p.id} id={`pedido-${p.id}`} className={`cartao${realce === p.id ? " realce" : ""}`}>
             <div>
-              <h3>{p.titulo}</h3>
+              <h3>{p.tipo === "oferta" && <span className="st" style={{ marginRight: 8, color: "var(--sonar)" }}>base compartilhada</span>}{p.titulo}</h3>
               {p.pergunta !== p.titulo && <p style={{ margin: "2px 0 6px" }}>{p.pergunta}</p>}
-              <p className="meta" style={{ margin: 0 }}>Entidade: {p.entidade}{p.chave && <> · chave: <span className="mono">{p.chave}</span></>}{p.fonte ? ` · fonte sugerida: ${p.fonte}` : ""} · pedido por {p.autor}</p>
+              <p className="meta" style={{ margin: 0 }}>Entidade: {p.entidade}{p.chave && <> · chave: <span className="mono">{p.chave}</span></>}{p.fonte ? ` · fonte sugerida: ${p.fonte}` : ""} · {p.tipo === "oferta" ? "compartilhada por" : "pedido por"} {p.autor}</p>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-end" }}>
               <span className="st" style={{ color: COR_ESTADO[p.estado] }}>{p.estado}</span>
@@ -738,19 +746,23 @@ export function Pedidos() {
         ))}
       </div>
       <form className="form" onSubmit={enviar}>
-        <h3 style={{ margin: 0 }}>Novo pedido</h3>
-        <label className="campo">Pergunta de pesquisa<textarea required minLength={10} maxLength={2000} {...campo("pergunta")} /></label>
+        <h3 style={{ margin: 0 }}>{form.tipo === "oferta" ? "Compartilhar uma base" : "Pedir uma base"}</h3>
+        <div role="radiogroup" aria-label="O que você quer fazer" style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+          <label className="check"><input type="radio" name="tipo" checked={form.tipo === "oferta"} onChange={() => setForm({ ...form, tipo: "oferta" })} /> Compartilhar uma base que tenho</label>
+          <label className="check"><input type="radio" name="tipo" checked={form.tipo === "pedido"} onChange={() => setForm({ ...form, tipo: "pedido" })} /> Pedir uma base que falta</label>
+        </div>
+        <label className="campo">{form.tipo === "oferta" ? "O que a base contém e que perguntas ela permite responder" : "Pergunta de pesquisa"}<textarea required minLength={10} maxLength={2000} {...campo("pergunta")} /></label>
         <div className="par">
           <label className="campo">Entidade<input required placeholder="obra, sala, agente…" {...campo("entidade")} /></label>
           <label className="campo">Chave de ligação esperada<input placeholder="CPB, CNPJ…" {...campo("chave")} /></label>
         </div>
-        <label className="campo">Fonte sugerida (se souber)<input {...campo("fonte")} /></label>
+        <label className="campo">{form.tipo === "oferta" ? "Origem dos dados e formato (CSV, planilha, PDF…)" : "Fonte sugerida (se souber)"}<input {...campo("fonte")} /></label>
         <div className="par">
           <label className="campo">Nome (aparece na fila)<input required {...campo("autor")} /></label>
           <label className="campo">Instituição e e-mail (não aparece)<input required {...campo("contato")} /></label>
         </div>
         <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <button className="btn forte" type="submit" disabled={envio.ocupado}>{envio.ocupado ? "Registrando…" : "Registrar pedido"}</button>
+          <button className="btn forte" type="submit" disabled={envio.ocupado}>{envio.ocupado ? "Registrando…" : form.tipo === "oferta" ? "Oferecer a base" : "Registrar pedido"}</button>
           <span role="status" className={envio.erro ? "erro" : "ok"}>{envio.ok || (envio.erro && `Não foi possível registrar: ${envio.erro}`)}</span>
         </div>
       </form>

@@ -57,6 +57,9 @@ class Dados:
     receitas: list[dict]
     ressalvas: list[dict]
     chamadas: list[str]
+    # retorno ao FSA por contrato (LAI 01481.000708/2026-13), por obra; vazio em bases antigas
+    retorno_por_obra: dict = None  # type: ignore[assignment]
+    tem_retorno: bool = False
 
     def __post_init__(self) -> None:
         self.obra_por = {o["cpb"]: o for o in self.obras}
@@ -102,6 +105,13 @@ def _montar(con: sqlite3.Connection, versao: str) -> Dados:
                  "cpb, cpb_metodo, cpb_score FROM fato_contrato_serie ORDER BY contrato_serie_id")]
 
     incentivos: dict[str, int] = dict(q("SELECT cpb, COUNT(*) FROM fato_fomento_indireto WHERE cpb IS NOT NULL GROUP BY cpb"))
+    tem_retorno = bool(q("SELECT 1 FROM sqlite_master WHERE name = 'fato_retorno_fsa_contrato'"))
+    retorno_por_obra: dict[str, list[dict]] = {}
+    if tem_retorno:
+        for r in q("SELECT cpb_resolvido, n_contrato, titulo, retorno, metodo_vinculo, confianca, data_exibicao "
+                   "FROM fato_retorno_fsa_contrato WHERE cpb_resolvido IS NOT NULL ORDER BY retorno DESC"):
+            retorno_por_obra.setdefault(r[0], []).append({
+                "n_contrato": r[1], "titulo_lai": r[2], "retorno": r[3], "metodo": r[4], "confianca": r[5], "data_exibicao": r[6]})
 
     por_cpb: dict[str, list[dict]] = {}
     por_cnpj: dict[str, list[dict]] = {}
@@ -130,7 +140,11 @@ def _montar(con: sqlite3.Connection, versao: str) -> Dados:
             "n_contratos": len(cs), "fsa_contratado": contratado, "fsa_liberado": liberado,
             "n_incentivos": incentivos.get(r[0], 0),
             "razao": (r[5] / contratado) if (contratado and r[5] is not None) else None,
+            # retorno ao FSA 2016–2025 (LAI); None = não consta da planilha (não é zero comprovado)
+            "retorno_fsa": (sum(x["retorno"] or 0 for x in retorno_por_obra[r[0]]) if r[0] in retorno_por_obra else None),
         })
+        o = obras[-1]
+        o["taxa_retorno"] = (o["retorno_fsa"] / liberado) if (o["retorno_fsa"] is not None and liberado) else None
 
     agentes = []
     por_mun_ag: dict[str, int] = {}
@@ -162,7 +176,8 @@ def _montar(con: sqlite3.Connection, versao: str) -> Dados:
         if c["chamada"]:
             cont[c["chamada"]] = cont.get(c["chamada"], 0) + 1
     chamadas = sorted(cont, key=lambda k: (-cont[k], k))
-    return Dados(versao, contratos, obras, agentes, municipios, receitas, ressalvas, chamadas)
+    return Dados(versao, contratos, obras, agentes, municipios, receitas, ressalvas, chamadas,
+                 retorno_por_obra, tem_retorno)
 
 
 # ───────────────────────────── definição das entidades ─────────────────────────────
@@ -197,6 +212,27 @@ class Entidade:
     medidas: dict[str, tuple[str, Callable[[list[dict]], Optional[float]]]]
     tabela_ressalvas: tuple[str, ...]
     ressalvas_extra: tuple[str, ...] = ()
+
+
+def _taxa_agregada(L: list[dict]) -> Optional[float]:
+    """Σ retorno ÷ Σ FSA liberado, só nas obras com retorno informado e FSA liberado."""
+    f = [r for r in L if r.get("retorno_fsa") is not None and r.get("fsa_liberado")]
+    b = _soma(f, "fsa_liberado")
+    return _soma(f, "retorno_fsa") / b if b else None
+
+
+# Cortes do "porte" (FSA liberado × público): medianas das obras do teste da hipótese
+# (2016–2023, retorno informado, investimento ligado), ver sonda/retorno.py.
+CORTE_LIBERADO = 1_300_000
+CORTE_PUBLICO = 2_700
+
+
+def _porte(r: dict) -> str:
+    if not r.get("fsa_liberado"):
+        return "sem FSA liberado"
+    caro = "caro" if r["fsa_liberado"] > CORTE_LIBERADO else "barato"
+    pub = "grande público" if (r.get("publico") or 0) > CORTE_PUBLICO else "pequeno público"
+    return f"{caro} e {pub}"
 
 
 def _razao_agregada(L: list[dict]) -> Optional[float]:
@@ -239,9 +275,10 @@ ENT: dict[str, Entidade] = {
     ),
     "obras": Entidade(
         "Obras", "obra", "obras", "Obras lançadas em sala (ANCINE conj. 28)",
-        ("uf", "anos", "tipo", "fomento", "texto"),
+        ("uf", "anos", "tipo", "fomento", "retorno", "texto"),
         (("titulo", "Obra"), ("ano", "Lançamento"), ("tipo", "Tipo"), ("publico", "Público"), ("renda", "Renda bruta (R$)"),
-         ("fsa_contratado", "FSA contratado (R$)"), ("razao", "Renda ÷ FSA"), ("n_incentivos", "Incentivos")),
+         ("fsa_liberado", "FSA liberado (R$)"), ("retorno_fsa", "Retorno ao FSA (R$)"), ("taxa_retorno", "Retorno ÷ FSA"),
+         ("razao", "Renda ÷ FSA"), ("n_incentivos", "Incentivos")),
         "cpb",
         lambda r: f"{r['titulo']} {r['cpb']} {r['distribuidora'] or ''}",
         lambda L: [
@@ -257,17 +294,24 @@ ENT: dict[str, Entidade] = {
                    sum(1 for r in L if r["n_incentivos"]), len(L)),
             _faixa("Público por município e ano", "RIDAB · bilheteria diária município × filme", "CPB · título",
                    estado="fora"),
-            _faixa("Retorno ao FSA por obra", "só existe o total anual, nos relatórios de gestão", "CPB",
-                   estado="ausente", pedido="retorno")],
+            (_faixa("Retorno ao FSA por obra", "ANCINE por LAI, 2016–2025; só retornos positivos", "nº contrato → CPB",
+                    sum(1 for r in L if r["retorno_fsa"] is not None), len(L)) if D.tem_retorno else
+             _faixa("Retorno ao FSA por obra", "só existe o total anual, nos relatórios de gestão", "CPB",
+                    estado="ausente", pedido="retorno"))],
         {"regime": lambda r: "sem FSA" if not r["fsa_contratado"] else ("FSA + incentivo fiscal" if r["n_incentivos"] else "só FSA"),
+         "porte": _porte,
          "ano": lambda r: r["ano"], "tipo": lambda r: r["tipo"] or "—", "uf": lambda r: r["uf"] or "sem UF"},
-        {"razao": ("Renda ÷ FSA (agregada)", _razao_agregada), "n": ("Obras", len),
+        {"razao": ("Renda ÷ FSA (agregada)", _razao_agregada), "taxa_retorno": ("Retorno ÷ FSA liberado (agregada)", _taxa_agregada),
+         "retorno": ("Retorno ao FSA", lambda L: _soma(L, "retorno_fsa")), "n": ("Obras", len),
          "publico": ("Público", lambda L: _soma(L, "publico")), "renda": ("Renda bruta", lambda L: _soma(L, "renda")),
          "fsa": ("FSA contratado", lambda L: _soma(L, "fsa_contratado"))},
         ("fato_bilheteria",),
         ("Renda bruta de bilheteria não é retorno ao FSA: antes do fundo vêm exibidor, distribuidora e coprodutores. "
          "A razão renda ÷ FSA é um indicador de mercado, não de reembolso.",
          "A UF da obra é a da sede do proponente do contrato do FSA; obras sem FSA ficam sem UF.",
+         "Retorno ao FSA: ANCINE, LAI 01481.000708/2026-13, de 01/01/2016 a 31/12/2025. Só constam contratos com "
+         "retorno positivo; obra sem valor = 'não consta', não zero comprovado. O retorno inclui receitas fora das salas.",
+         "Retorno ÷ FSA = retorno ÷ FSA liberado na obra; obras recentes tiveram menos tempo para retornar.",
          "Valores em R$ correntes, não deflacionados."),
     ),
     "agentes": Entidade(
@@ -349,6 +393,8 @@ def limpar_filtros(entidade: str, brutos: dict[str, Any]) -> dict[str, Any]:
             f["uf"] = str(v).upper()
         elif k in ("ano_de", "ano_ate") and "anos" in E.filtros and _int(v) is not None:
             f[k] = _int(v)
+        elif k == "retorno" and "retorno" in E.filtros and v in ("com", "sem"):
+            f[k] = v
         elif k == "fomento" and "fomento" in E.filtros and v in FOMENTO:
             f[k] = v
         elif k == "lig" and "lig" in E.filtros and v in ("com", "sem"):
@@ -384,6 +430,10 @@ def filtrar(entidade: str, f: dict[str, Any], D: Dados) -> list[dict]:
         L = [r for r in L if r.get("cpb")]
     elif f.get("lig") == "sem":
         L = [r for r in L if not r.get("cpb")]
+    if f.get("retorno") == "com":
+        L = [r for r in L if r.get("retorno_fsa") is not None]
+    elif f.get("retorno") == "sem":
+        L = [r for r in L if r.get("retorno_fsa") is None]
     fom = f.get("fomento")
     if fom == "fsa":
         L = [r for r in L if r["fsa_contratado"]]
@@ -436,6 +486,10 @@ def frase(entidade: str, f: dict[str, Any], n: int) -> str:
         p.append("ligados a uma obra")
     if "ano_de" in f or "ano_ate" in f:
         p.append(f"entre {f.get('ano_de', '…')} e {f.get('ano_ate', '…')}")
+    if f.get("retorno") == "com":
+        p.append("com retorno ao FSA informado")
+    elif f.get("retorno") == "sem":
+        p.append("sem retorno ao FSA informado")
     if "texto" in f:
         p.append(f"contendo “{f['texto']}”")
     return " ".join(p)
@@ -466,7 +520,7 @@ def grafico(entidade: str, L: list[dict], grupo: Optional[str], medida: Optional
         arr.sort(key=lambda a: (a["grupo"] is None, a["grupo"] or 0))
     else:
         arr.sort(key=lambda a: -(a["valor"] or 0))
-    return {"grupo": g, "medida": m, "rotulo": rot, "grupos": list(E.grupos), "medidas": {k: v[0] for k, v in E.medidas.items()},
+    return {"grupo": g, "medida": m, "rotulo": rot, "ordem": "cronológica" if g == "ano" else "valor decrescente", "grupos": list(E.grupos), "medidas": {k: v[0] for k, v in E.medidas.items()},
             "barras": arr[:limite], "cortado": len(arr) > limite}
 
 
@@ -556,19 +610,23 @@ def ficha(entidade: str, id_: str, D: Optional[Dados] = None) -> Optional[dict]:
                                          "contratado": c["contratado"]} for c in cs]
         out["retorno"] = {
             "investimento_liberado": r["fsa_liberado"], "renda_bruta": r["renda"],
-            "razao_renda_fsa": r["razao"], "devolvido_ao_fsa": None,
+            "razao_renda_fsa": r["razao"], "devolvido_ao_fsa": r["retorno_fsa"], "taxa_retorno": r["taxa_retorno"],
+            "contratos_retorno": D.retorno_por_obra.get(r["cpb"], []) if D.tem_retorno else [],
+            "fonte_retorno": "ANCINE, LAI 01481.000708/2026-13 (01/01/2016 a 31/12/2025)" if D.tem_retorno else None,
             "contexto_anual": [x for x in D.receitas if x["fonte"] == "retorno de investimentos"],
         }
-        out["elos"] = [{"rotulo": "Valor devolvido ao FSA por esta obra", "estado": "ausente", "pedido": "retorno",
-                        "descricao": "nenhuma base traz este dado"},
-                       {"rotulo": "Público por município", "estado": "fora", "descricao": "RIDAB, ainda fora da mesa"}]
+        out["elos"] = ([] if D.tem_retorno else
+                       [{"rotulo": "Valor devolvido ao FSA por esta obra", "estado": "ausente", "pedido": "retorno",
+                         "descricao": "nenhuma base traz este dado"}]) + \
+                      [{"rotulo": "Público por município", "estado": "fora", "descricao": "RIDAB, ainda fora da mesa"}]
     elif entidade == "contratos":
         o = D.obra_por.get(r["cpb"]) if r["cpb"] else None
         a = D.agente_por.get(r["cnpj"])
         out["ligacoes"]["obra"] = {**_ref("obras", o), "publico": o["publico"]} if o else None
         out["ligacoes"]["agente"] = {**_ref("agentes", a), "nivel": a["nivel"]} if a else None
         out["elos"] = [{"rotulo": "Valor devolvido ao FSA por este contrato", "estado": "ausente", "pedido": "retorno",
-                        "descricao": "nenhuma base traz este dado"}]
+                        "descricao": ("a LAI traz o retorno por nº de contrato, mas o conj. 22 não traz o nº: o retorno "
+                                      "aparece somado na ficha da obra") if D.tem_retorno else "nenhuma base traz este dado"}]
         if not o:
             out["elos"].insert(0, {"rotulo": "Sem obra vinculada", "estado": "ausente",
                                    "descricao": "obra ainda não lançada em sala, de TV/VoD, ou título ambíguo (hipóteses)"})

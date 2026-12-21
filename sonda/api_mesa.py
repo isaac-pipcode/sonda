@@ -13,7 +13,7 @@ from fastapi.responses import PlainTextResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from . import fsa, mesa
+from . import cruzar, fsa, mesa, retorno
 from .db import connect
 from .provenance import envelope
 
@@ -88,6 +88,25 @@ def ficha(entidade: str, id_: str):
     return envelope(res, proveniencia=fsa.proveniencia_base())
 
 
+@router.get("/api/retorno")
+def retorno_por_obra():
+    """Retorno ao FSA por obra (LAI 01481.000708/2026-13) e a leitura da hipótese
+    porte × público × taxa de retorno. 404 se a base não tem a tabela da LAI."""
+    _exige_fsa()
+    if not retorno.disponivel():
+        raise HTTPException(404, "esta versão da base FSA não traz o retorno por obra (LAI)")
+    res = retorno.painel()
+    return envelope(res, proveniencia=fsa.proveniencia_base(), avisos=res["hipotese"]["ressalvas"])
+
+
+@router.get("/api/cruzar/series")
+def cruzar_series():
+    """Séries anuais de receita do FSA, contratos, retorno e público, alinhadas pelo ano."""
+    _exige_fsa()
+    res = cruzar.calcular()
+    return envelope(res, proveniencia=fsa.proveniencia_base(), avisos=res["ressalvas"])
+
+
 @router.get("/api/busca")
 def busca(q: str = ""):
     """Obra, produtora, CNPJ, CPB, contrato ou município (a partir de 3 caracteres)."""
@@ -141,6 +160,7 @@ def obter_recorte(rid: str):
 
 # ── pedidos de base ─────────────────────────────────────────────────────────
 class PedidoIn(BaseModel):
+    tipo: str = Field("pedido", pattern="^(pedido|oferta)$", description="pedido = base que falta; oferta = base compartilhada")
     pergunta: str = Field(..., min_length=10, max_length=2000)
     titulo: Optional[str] = Field(None, max_length=200)
     entidade: str = Field(..., min_length=1, max_length=200)
@@ -152,7 +172,7 @@ class PedidoIn(BaseModel):
 
 _PROV_PEDIDOS = {"fonte": "Sonda · fila de pedidos de base", "entidade": "pedido_base",
                  "descricao": "Pedidos registrados por pesquisadores; apoios contados por evento."}
-_SELECT_PEDIDOS = ("SELECT p.id, p.titulo, p.pergunta, p.entidade, p.chave, p.fonte, p.autor, p.estado, p.criado_em, "
+_SELECT_PEDIDOS = ("SELECT p.id, p.tipo, p.titulo, p.pergunta, p.entidade, p.chave, p.fonte, p.autor, p.estado, p.criado_em, "
                    "(SELECT COUNT(*) FROM apoio_pedido a WHERE a.pedido_id = p.id) AS apoios FROM pedido_base p")
 
 
@@ -161,6 +181,9 @@ def listar_pedidos():
     """A fila pública, por apoios. O contato de quem pediu não sai."""
     with connect() as conn:
         rows = conn.execute(_SELECT_PEDIDOS + " ORDER BY apoios DESC, criado_em").fetchall()
+    # pedidos já atendidos por uma base da Sonda saem da fila (o registro fica no banco)
+    atendidos = {"retorno"} if fsa.disponivel() and retorno.disponivel() else set()
+    rows = [r for r in rows if r["id"] not in atendidos]
     return envelope(rows, proveniencia=_PROV_PEDIDOS)
 
 
@@ -171,9 +194,9 @@ def criar_pedido(p: PedidoIn):
         titulo = titulo[:79].rstrip() + "…"
     with connect() as conn:
         row = conn.execute(
-            "INSERT INTO pedido_base (titulo, pergunta, entidade, chave, fonte, autor, contato) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id",
-            (titulo, p.pergunta.strip(), p.entidade.strip(), p.chave, p.fonte, p.autor.strip(), p.contato.strip()),
+            "INSERT INTO pedido_base (tipo, titulo, pergunta, entidade, chave, fonte, autor, contato) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+            (p.tipo, titulo, p.pergunta.strip(), p.entidade.strip(), p.chave, p.fonte, p.autor.strip(), p.contato.strip()),
         ).fetchone()
         conn.execute("INSERT INTO apoio_pedido (pedido_id) VALUES (%s)", (row["id"],))
         novo = conn.execute(_SELECT_PEDIDOS + " WHERE p.id = %s", (row["id"],)).fetchone()

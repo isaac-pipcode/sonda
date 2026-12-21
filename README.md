@@ -161,8 +161,53 @@ Toda a conta é feita na API (`sonda/mesa.py`); a tela só lê.
 
 Regras: vínculo contrato→obra só com confiança ≥ 0,95; nada se soma entre bases;
 ausência é nula, nunca zero. Recortes salvos e apoios são append-only no Postgres.
-As telas anteriores (Filme a filme, O fundo, Onde…) seguem em **Leituras prontas**;
-**Cruzar bases** continua sobre dados de demonstração.
+A página inicial (`#/inicio`, também pelo logo) apresenta o Observatório e leva à
+mesa. As análises prontas ficam em **Pesquisas** (investimento × público, retorno
+ao FSA por obra, desempenho das obras, receitas do FSA, distribuição territorial,
+do contrato à exibição). **Cruzar bases** mostra as séries anuais cruzadas
+(`GET /api/cruzar/series`, `sonda/cruzar.py`): receita bruta e retorno do FSA,
+contratos, retorno da LAI por ano de lançamento, público e renda das obras,
+alinhados pelo ano, com a razão entre duas séries. As telas de cruzamento sobre
+dados de demonstração saíram da navegação; os endereços antigos levam às séries.
+**Pedidos de base** aceita pedidos (`tipo=pedido`) e bases compartilhadas por
+pesquisadores (`tipo=oferta`); pedidos já atendidos, como o retorno por obra,
+saem da fila.
+
+## Retorno ao FSA por obra (LAI)
+
+A ANCINE informou, em resposta ao pedido de LAI **01481.000708/2026-13**, o retorno
+ao FSA de cada contrato de investimento em longa-metragem de **01/01/2016 a
+31/12/2025** (717 contratos, R$ 54,4 mi). A planilha bruta não vai para o
+repositório; o script `importar_retorno_lai.py` a lê (ODS, sem dependências) e
+grava na `fsa.db`:
+
+- `fato_retorno_fsa_contrato` — uma linha por contrato, com o CPB da planilha e o
+  `cpb_resolvido`: a obra conferida pelo título da bilheteria ou, quando o CPB da
+  planilha é um "coringa" (o mesmo CPB em projetos distintos), pela ponte nº
+  contrato → CPB. `metodo_vinculo` e `confianca` dizem como.
+- `vw_retorno_obra` — uma linha por obra: retorno somado, FSA liberado (vínculo
+  ≥ 0,95), público, renda, `taxa_retorno` (retorno ÷ liberado), retorno por
+  espectador, retorno ÷ renda e `investimento_incompleto` (mais contratos com
+  retorno do que contratos FSA ligados: a taxa sai inflada).
+
+```bash
+python importar_retorno_lai.py "Resposta LAI retorno FSA.ods" --db data/fsa.db
+```
+
+`GET /api/retorno` devolve as obras e a leitura da hipótese "filme caro e de muito
+público retorna, em proporção, mais ao FSA?" (`sonda/retorno.py`): quadrantes pela
+mediana de custo e de público, matriz de quartis, correlação de postos, leitura por
+ano de lançamento e três variantes (só vínculo confirmado; com investimento
+possivelmente incompleto; obras com FSA ausentes da planilha tratadas como zero).
+A tela **Pesquisas › Retorno ao FSA por obra** mostra essa leitura, a busca rápida,
+a comparação lado a lado de até seis filmes (o endereço guarda a seleção), a
+dispersão custo × taxa com o público no tamanho do ponto e a tabela com CSV.
+Na mesa, as obras ganham o filtro `retorno=com|sem`, o grupo `porte` e as medidas
+`taxa_retorno` e `retorno`.
+
+Ressalvas: só constam retornos positivos (ausente ≠ zero comprovado); o retorno
+inclui receitas fora das salas; obras recentes tiveram menos tempo para retornar;
+valores correntes.
 
 ## Obras e o fundo
 
