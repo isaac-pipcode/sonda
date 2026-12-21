@@ -3,28 +3,32 @@ import React, { useEffect, useMemo, useState } from "react";
 /*
   SONDA — página inicial (protótipo com três variações, para escolha do Isaac)
   ============================================================================
-  Cada variação abre por uma imagem feita com os próprios dados da Sonda, com pouco
-  texto ao lado. A variação vem de ?v= no hash: sonar (padrão), titulos, sismo.
-    · sonar   — cada obra brasileira lançada em sala é um ponto num radar; a distância
-                do centro é o ano de lançamento, o tamanho é o público, as obras com
-                contrato do FSA em vermelho;
-    · titulos — os títulos de todas as obras lançadas em sala formam a imagem; as que
-                têm contrato do FSA aparecem em tinta forte;
-    · sismo   — cada contrato do FSA é um traço para cima (valor liberado, na data do
-                DOU) e cada retorno informado à LAI um traço para baixo, na mesma escala.
-  Os dados vêm de inicio_dados.json, gerado por gerar_dados_inicio.py a partir da fsa.db
-  e carregado sob demanda (fora do pacote principal).
+  A Sonda é uma agregadora de dados de um observatório de universidade pública: a
+  página inicial mostra as bases e o que as liga, sem pôr uma base no centro. Cada
+  variação abre por uma imagem feita com os dados das próprias bases e traz pouco texto.
+  A variação vem de ?v= no hash: rede (padrão), fios, camadas.
+    · rede    — as bases como nós, as chaves que as ligam como arestas, com as contagens;
+    · fios    — ligações reais entre registros de bases vizinhas, como fios entre colunas;
+    · camadas — a cobertura no tempo de cada base, registro a registro, no mesmo eixo.
+  Os números vêm de inicio_dados.json (gerar_dados_inicio.py, a partir da fsa.db),
+  carregado sob demanda, fora do pacote principal.
 */
 
-const S = { tinta: "#0B0D10", papel: "#FFFFFF", linha: "#D9DCE0", mudo: "#5B6068", sinal: "#FF3D2E", sinalTxt: "#C42A1E", sonar: "#00796B", noite: "#0B0D10", nevoa: "#AEB4BC" };
+const S = { tinta: "#0B0D10", papel: "#FFFFFF", linha: "#D9DCE0", mudo: "#5B6068", sinal: "#FF3D2E", sonar: "#00796B", noite: "#0B0D10", nevoa: "#AEB4BC", agua: "#3FC1AE" };
 const FONTE_UI = "'Archivo Variable','Archivo',sans-serif";
 const FONTE_NUM = "'IBM Plex Mono',monospace";
 const nf = (v) => Number(v).toLocaleString("pt-BR");
 const PAD = "clamp(16px, 4vw, 40px)";
+const alfa = (a, b) => String(a).localeCompare(String(b), "pt-BR", { sensitivity: "base" });
+
+const TITULO = "Sonda: agregadora de dados sobre o audiovisual brasileiro";
+const TEXTO = "Infraestrutura pública do Observatório de Dados e Políticas do Audiovisual da Universidade Federal Fluminense. "
+  + "A Sonda reúne bases produzidas por instituições diferentes, documenta a origem de cada uma e as relaciona por chaves comuns, "
+  + "para que produção, financiamento, distribuição, exibição e público possam ser estudados em conjunto.";
 
 function variacao() {
   const v = new URLSearchParams(window.location.hash.split("?")[1] || "").get("v");
-  return ["sonar", "titulos", "sismo"].includes(v) ? v : "sonar";
+  return ["rede", "fios", "camadas"].includes(v) ? v : "rede";
 }
 
 function useDados() {
@@ -40,156 +44,188 @@ function useDados() {
 function Botao({ ir, escuro }) {
   return (
     <button type="button" onClick={() => ir("explorar/mesa")}
-      style={{ minHeight: 50, padding: "0 24px", border: escuro ? `1px solid ${S.papel}` : "none", background: escuro ? S.papel : S.tinta, color: escuro ? S.tinta : S.papel, fontFamily: FONTE_UI, fontWeight: 700, fontSize: 17, cursor: "pointer", alignSelf: "flex-start" }}>
+      style={{ minHeight: 50, padding: "0 24px", border: "none", background: escuro ? S.papel : S.tinta, color: escuro ? S.tinta : S.papel, fontFamily: FONTE_UI, fontWeight: 700, fontSize: 17, cursor: "pointer", alignSelf: "flex-start" }}>
       Comece a explorar →
     </button>
   );
 }
 
-/* ——— 1. Sonar ——— */
-function Sonar({ d, ir }) {
-  const pontos = useMemo(() => {
-    if (!d) return [];
-    const [a0, a1] = [2009, 2025];
-    return d.obras.map(([ano, lp, f, ang]) => {
-      const r = 40 + ((ano - a0) / (a1 - a0)) * 440 + ((ang * 7) % 13) - 6; // anel do ano, com leve dispersão
-      const t = (ang / 360) * Math.PI * 2;
-      return { x: 500 + r * Math.cos(t), y: 500 + r * Math.sin(t), r: 0.8 + Math.max(lp - 2, 0) * 1.25, f };
-    }).sort((a, b) => a.f - b.f); // obras com FSA por cima
-  }, [d]);
-  const nFsa = d ? d.obras.filter((o) => o[2]).length : null;
-  const anos = [2010, 2015, 2020, 2025];
+// imagem larga: no celular, rola na horizontal em vez de encolher até ficar ilegível
+function Rolavel({ min, children }) {
+  return <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}><div style={{ minWidth: min }}>{children}</div></div>;
+}
+
+/* ——— 1. Rede de bases ——— */
+function Rede({ d, ir }) {
+  const b = d?.rede.bases, l = d?.rede.ligacoes;
+  const raio = (n) => 12 + Math.sqrt(n) * 0.42;
+  const N = b ? {
+    receitas: { x: 105, y: 215, r: raio(b.receitas), nome: "Receitas do FSA", sub: "Relatórios de Gestão, 2019–2024" },
+    contratos: { x: 300, y: 190, r: raio(b.contratos), nome: "Contratos do FSA", sub: `${nf(b.contratos)} contratos · ANCINE` },
+    incentivo: { x: 770, y: 120, r: raio(b.incentivo), nome: "Incentivo fiscal", sub: `${nf(b.incentivo)} registros · ANCINE` },
+    obras: { x: 575, y: 290, r: raio(b.obras), nome: "Obras lançadas em sala", sub: `${nf(b.obras)} obras · ANCINE` },
+    retorno: { x: 395, y: 385, r: raio(b.retorno), nome: "Retorno ao FSA", sub: `${nf(b.retorno)} contratos · LAI` },
+    agentes: { x: 150, y: 410, r: raio(b.agentes), nome: "Agentes do setor", sub: `${nf(b.agentes)} empresas · ANCINE` },
+    ridab: { x: 850, y: 330, r: 30, nome: "Séries do setor", sub: "salas, público, renúncia · RIDAB" },
+    municipios: { x: 330, y: 575, r: raio(b.municipios), nome: "Salas por município", sub: `${nf(b.salas)} salas em ${nf(b.municipios)} municípios` },
+    mapa: { x: 620, y: 560, r: 22, nome: "Mapa Cultural", sub: "em preparação", tracejado: true },
+    sua: { x: 870, y: 540, r: 22, nome: "Sua base", sub: "pedir ou compartilhar", tracejado: true, ir: "pedidos/fila" },
+  } : null;
+  const A = l ? [
+    ["receitas", "contratos", "ano", null, 2, false, 0.5],
+    ["contratos", "obras", "CPB", `${nf(l.obras_contratos)} obras`, l.obras_contratos],
+    ["contratos", "retorno", "nº do contrato", `${nf(b.retorno)}`, b.retorno, false, 0.64],
+    ["retorno", "obras", "CPB", `${nf(l.obras_retorno)} obras`, l.obras_retorno, false, 0.3],
+    ["obras", "incentivo", "CPB", `${nf(l.obras_incentivo)} obras`, l.obras_incentivo, false, 0.36],
+    ["obras", "ridab", "ano", null, 2],
+    ["contratos", "agentes", "CNPJ", `${nf(l.contratos_agentes)} contratos`, l.contratos_agentes],
+    ["agentes", "municipios", "município", `${nf(l.agentes_municipios)} municípios`, l.agentes_municipios, false, 0.72],
+    ["municipios", "mapa", "município", null, 2, true],
+    ["agentes", "mapa", "CNPJ", null, 2, true],
+    ["sua", "obras", "chave a definir", null, 2, true, 0.3],
+  ] : [];
   return (
     <section style={{ background: S.noite, color: S.papel }}>
       <style>{`
-        @media (prefers-reduced-motion: no-preference) { @keyframes varre { to { transform: rotate(360deg); } } .varredura { animation: varre 14s linear infinite; transform-origin: 500px 500px; } }
-        .sonar-grade { display: grid; grid-template-columns: minmax(280px, 5fr) 7fr; align-items: center; gap: 24px; }
-        @media (max-width: 860px) { .sonar-grade { grid-template-columns: 1fr; } .sonar-grade > svg { order: -1; } }
+        .rede-grade { display: grid; grid-template-columns: minmax(280px, 4fr) 8fr; align-items: center; gap: 24px; }
+        @media (max-width: 900px) { .rede-grade { grid-template-columns: 1fr; } }
+        .no-ir { cursor: pointer; } .no-ir:hover circle { stroke: ${S.papel}; }
       `}</style>
-      <div className="sonar-grade" style={{ maxWidth: 1280, margin: "0 auto", padding: `32px ${PAD} 40px` }}>
+      <div className="rede-grade" style={{ maxWidth: 1360, margin: "0 auto", padding: `36px ${PAD} 40px` }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-          <h1 style={{ margin: 0, fontWeight: 750, fontSize: "clamp(30px, 3.4vw, 44px)", lineHeight: 1.1 }}>
-            Um instrumento para ler o audiovisual brasileiro pelos seus dados públicos
-          </h1>
-          <p style={{ margin: 0, fontSize: 17.5, lineHeight: 1.6, color: "#D5D9DF", maxWidth: 460 }}>
-            A Sonda liga, obra a obra, os contratos do Fundo Setorial do Audiovisual, a bilheteria, o retorno ao fundo e o parque
-            exibidor, para que pesquisadores formulem e testem perguntas sobre a política audiovisual.
-          </p>
+          <h1 style={{ margin: 0, fontWeight: 750, fontSize: "clamp(28px, 3vw, 40px)", lineHeight: 1.12 }}>{TITULO}</h1>
+          <p style={{ margin: 0, fontSize: 17, lineHeight: 1.6, color: "#D5D9DF" }}>{TEXTO}</p>
           <Botao ir={ir} escuro />
-          <p style={{ margin: "12px 0 0", fontSize: 13.5, lineHeight: 1.55, color: S.nevoa, maxWidth: 460 }}>
-            Na imagem, cada ponto é uma obra brasileira lançada em sala entre 2009 e 2025{d ? ` (${nf(d.obras.length)} obras)` : ""}. A distância
-            do centro indica o ano de lançamento e o tamanho, o público. Em vermelho, as {nFsa ? nf(nFsa) : "…"} que têm contrato com o FSA.
-            Fontes: ANCINE, dados abertos (conjuntos 22 e 28).
+          <p style={{ margin: "10px 0 0", fontSize: 13.5, lineHeight: 1.55, color: S.nevoa }}>
+            Na imagem, cada círculo é uma base, com área proporcional ao número de registros, e cada linha é uma chave que liga
+            duas bases, com o número de correspondências encontradas. Em tracejado, bases em preparação ou a pedir.
           </p>
         </div>
-        <svg viewBox="0 0 1000 1000" role="img" aria-label="Radar das obras brasileiras lançadas em sala, por ano e público" style={{ width: "100%", maxHeight: "82vh" }}>
-          <defs>
-            <radialGradient id="fundo" cx="50%" cy="50%" r="50%"><stop offset="0" stopColor="#14322F" /><stop offset="1" stopColor={S.noite} /></radialGradient>
-            <linearGradient id="feixe" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#00B39F" stopOpacity="0" /><stop offset="1" stopColor="#00B39F" stopOpacity=".28" /></linearGradient>
-          </defs>
-          <circle cx="500" cy="500" r="490" fill="url(#fundo)" />
-          {anos.map((a) => {
-            const r = 40 + ((a - 2009) / 16) * 440;
-            return (
-              <g key={a}>
-                <circle cx="500" cy="500" r={r} fill="none" stroke="#2A4743" strokeWidth="1" />
-                <text x={500 + 6} y={500 - r - 6} fill="#6F8F8A" fontSize="18" fontFamily={FONTE_NUM}>{a}</text>
+        <Rolavel min={720}>
+          <svg viewBox="0 0 1000 660" role="img" aria-label="Rede das bases da Sonda e das chaves que as ligam" style={{ width: "100%", display: "block" }}>
+            {N && A.map(([a, z, chave, n, peso, tr, t = 0.5]) => {
+              const p = N[a], q = N[z], mx = p.x + (q.x - p.x) * t, my = p.y + (q.y - p.y) * t;
+              return (
+                <g key={a + z}>
+                  <line x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={tr ? "#5E6B6A" : S.agua} strokeOpacity={tr ? 0.9 : 0.55}
+                    strokeWidth={1 + Math.log10(peso) * 1.3} strokeDasharray={tr ? "5 6" : undefined} />
+                  <text x={mx} y={my - 7} textAnchor="middle" fontFamily={FONTE_NUM} fontSize="14" fill="#E6FFFA" stroke={S.noite} strokeWidth="5" paintOrder="stroke">{chave}</text>
+                  {n && <text x={mx} y={my + 12} textAnchor="middle" fontFamily={FONTE_UI} fontSize="13" fill={S.nevoa} stroke={S.noite} strokeWidth="5" paintOrder="stroke">{n}</text>}
+                </g>
+              );
+            })}
+            {N && Object.entries(N).map(([k, n]) => (
+              <g key={k} className={n.ir ? "no-ir" : undefined} onClick={n.ir ? () => ir(n.ir) : undefined}>
+                <circle cx={n.x} cy={n.y} r={n.r} fill={n.tracejado ? "transparent" : "#0F3A35"} stroke={n.tracejado ? "#8A9A98" : S.agua} strokeWidth="2" strokeDasharray={n.tracejado ? "4 5" : undefined} />
+                <text x={n.x} y={n.y + n.r + 20} textAnchor="middle" fontFamily={FONTE_UI} fontSize="16" fontWeight="700" fill={S.papel} stroke={S.noite} strokeWidth="5" paintOrder="stroke">{n.nome}</text>
+                <text x={n.x} y={n.y + n.r + 38} textAnchor="middle" fontFamily={FONTE_UI} fontSize="13" fill={S.nevoa} stroke={S.noite} strokeWidth="5" paintOrder="stroke">{n.sub}</text>
               </g>
-            );
-          })}
-          <line x1="10" y1="500" x2="990" y2="500" stroke="#1F3A37" /><line x1="500" y1="10" x2="500" y2="990" stroke="#1F3A37" />
-          <path className="varredura" d="M500 500 L990 500 A490 490 0 0 0 846.5 153.5 Z" fill="url(#feixe)" />
-          {pontos.map((p, i) => (
-            <circle key={i} cx={p.x.toFixed(1)} cy={p.y.toFixed(1)} r={p.r.toFixed(2)} fill={p.f ? S.sinal : "#8FA6A2"} fillOpacity={p.f ? 0.95 : 0.45} />
-          ))}
-        </svg>
+            ))}
+          </svg>
+        </Rolavel>
       </div>
     </section>
   );
 }
 
-/* ——— 2. Títulos ——— */
-function Titulos({ d, ir }) {
-  const nFsa = d ? d.titulos.filter((t) => t[1]).length : null;
+/* ——— 2. Fios entre bases ——— */
+function Fios({ d, ir }) {
+  const W = 1600, H = 600, top = 90, alt = 430;
+  const COL = ["Salas por município", "Agentes do setor", "Contratos do FSA", "Obras lançadas em sala", "Incentivo fiscal"];
+  const UN = ["municípios", "empresas", "contratos", "obras", "registros"];
+  const CHAVE = ["município", "CNPJ", "título da obra", "CPB"];
+  const x = (i) => 120 + i * ((W - 240) / 4);
   return (
     <section>
-      <style>{`
-        .muro span { transition: color .15s; }
-        .muro span:hover { color: ${S.sinalTxt}; }
-      `}</style>
-      <div aria-hidden="true" className="muro" style={{ position: "relative", height: "min(66vh, 620px)", overflow: "hidden", padding: `20px ${PAD} 0`, fontFamily: FONTE_UI, fontSize: 14, lineHeight: 1.5, textAlign: "justify", hyphens: "auto" }}>
-        {d && d.titulos.map(([t, f], i) => (
-          <span key={i} style={{ color: f ? S.tinta : "#B4B9C0", fontWeight: f ? 600 : 400 }}>{t}<span style={{ color: "#D0D4D9" }}> · </span></span>
-        ))}
-        <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 160, background: "linear-gradient(rgba(255,255,255,0), #FFFFFF)", pointerEvents: "none" }} />
-      </div>
-      <div style={{ maxWidth: 1280, margin: "0 auto", padding: `8px ${PAD} 48px`, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "20px 64px", alignItems: "end" }}>
-        <h1 style={{ margin: 0, fontWeight: 750, fontSize: "clamp(28px, 3.2vw, 42px)", lineHeight: 1.12 }}>
-          {d ? nf(d.titulos.length) : "Todas as"} obras brasileiras lançadas em sala. {nFsa ? nf(nFsa) : "Parte delas"} com contrato do Fundo Setorial do Audiovisual.
-        </h1>
+      <div style={{ maxWidth: 1280, margin: "0 auto", padding: `36px ${PAD} 8px`, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "18px 64px", alignItems: "end" }}>
+        <h1 style={{ margin: 0, fontWeight: 750, fontSize: "clamp(28px, 3.2vw, 42px)", lineHeight: 1.12 }}>{TITULO}</h1>
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          <p style={{ margin: 0, fontSize: 17.5, lineHeight: 1.6 }}>
-            A Sonda liga cada uma dessas obras ao seu financiamento, ao seu público e ao que devolveu ao fundo, a partir de bases
-            públicas da ANCINE documentadas com fonte e versão.
-          </p>
+          <p style={{ margin: 0, fontSize: 17, lineHeight: 1.6 }}>{TEXTO}</p>
           <Botao ir={ir} />
-          <p style={{ margin: 0, fontSize: 13.5, color: S.mudo, lineHeight: 1.5 }}>
-            Títulos em ordem alfabética; em negrito, as obras com contrato do FSA. Fontes: ANCINE, dados abertos (conjuntos 22 e 28), lançamentos de 2009 a 2025.
-          </p>
         </div>
       </div>
-    </section>
-  );
-}
-
-/* ——— 3. Sismo ——— */
-function Sismo({ d, ir }) {
-  const W = 1600, H = 560, eixo = 330, a0 = 2009, a1 = 2026, esc = 290 / 7500; // R$ mil → px (maior contrato: R$ 7,5 mi)
-  const x = (t) => 40 + ((t - a0) / (a1 - a0)) * (W - 80);
-  const tot = useMemo(() => d && {
-    inv: d.investido.reduce((s, [, v]) => s + v, 0) / 1e6, nInv: d.investido.length,
-    ret: d.retorno.reduce((s, [, v]) => s + v, 0) / 1e3, nRet: d.retorno.length,
-  }, [d]);
-  const anos = [];
-  for (let a = 2010; a <= 2025; a += 5) anos.push(a);
-  return (
-    <section>
-      <div style={{ padding: `8px 0 0` }}>
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Contratos do FSA (para cima) e retornos ao fundo (para baixo), na mesma escala, 2009 a 2025" style={{ width: "100%", display: "block" }}>
-          {d && d.investido.map(([t, v], i) => <line key={`i${i}`} x1={x(t).toFixed(1)} x2={x(t).toFixed(1)} y1={eixo} y2={(eixo - v * esc).toFixed(1)} stroke={S.tinta} strokeOpacity=".42" strokeWidth="1" />)}
-          {d && d.retorno.map(([t, v], i) => <line key={`r${i}`} x1={x(t).toFixed(1)} x2={x(t).toFixed(1)} y1={eixo} y2={(eixo + Math.max(v * esc, 1.5)).toFixed(1)} stroke={S.sinal} strokeWidth="1.4" />)}
-          <line x1="40" x2={W - 40} y1={eixo} y2={eixo} stroke={S.tinta} strokeWidth="1.5" />
-          {anos.map((a) => (
-            <g key={a}>
-              <line x1={x(a)} x2={x(a)} y1={eixo} y2={eixo + 8} stroke={S.tinta} />
-              <text x={x(a)} y={eixo + 30} textAnchor="middle" fontFamily={FONTE_NUM} fontSize="17" fill={S.mudo}>{a}</text>
+      <Rolavel min={860}>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Ligações entre registros de cinco bases da Sonda" style={{ width: "100%", display: "block" }}>
+          {d && d.fios.pares.map((ps, k) => ps.map(([a, b], i) => {
+            const x1 = x(k) + 4, x2 = x(k + 1) - 4, y1 = top + a * alt, y2 = top + b * alt, m = (x1 + x2) / 2;
+            return <path key={`${k}-${i}`} d={`M${x1} ${y1.toFixed(1)} C${m} ${y1.toFixed(1)} ${m} ${y2.toFixed(1)} ${x2} ${y2.toFixed(1)}`} fill="none" stroke={S.sonar} strokeOpacity=".16" strokeWidth=".9" />;
+          }))}
+          {COL.map((c, i) => (
+            <g key={c}>
+              <rect x={x(i) - 4} y={top} width="8" height={alt} fill={S.tinta} />
+              <text x={x(i)} y={top - 42} textAnchor="middle" fontFamily={FONTE_UI} fontSize="19" fontWeight="700" fill={S.tinta}>{c}</text>
+              <text x={x(i)} y={top - 18} textAnchor="middle" fontFamily={FONTE_UI} fontSize="15" fill={S.mudo}>{d ? `${nf(d.fios.colunas[i])} ${UN[i]}` : ""}</text>
             </g>
           ))}
-          {tot && (
-            <>
-              <text x="56" y="48" fontFamily={FONTE_UI} fontSize="22" fontWeight="700" fill={S.tinta}>R$ {tot.inv.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} bilhões liberados</text>
-              <text x="56" y="74" fontFamily={FONTE_UI} fontSize="17" fill={S.mudo}>{nf(tot.nInv)} contratos do FSA, um traço por contrato, na data de publicação no DOU</text>
-              <text x="56" y={eixo + 84} fontFamily={FONTE_UI} fontSize="22" fontWeight="700" fill={S.sinalTxt}>R$ {tot.ret.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} milhões devolvidos ao fundo</text>
-              <text x="56" y={eixo + 110} fontFamily={FONTE_UI} fontSize="17" fill={S.mudo}>{nf(tot.nRet)} contratos com retorno informado pela ANCINE, 2016–2025,</text>
-              <text x="56" y={eixo + 134} fontFamily={FONTE_UI} fontSize="17" fill={S.mudo}>um traço por contrato, na mesma escala</text>
-            </>
-          )}
+          {CHAVE.map((c, i) => (
+            <g key={c}>
+              <text x={(x(i) + x(i + 1)) / 2} y={top + alt + 36} textAnchor="middle" fontFamily={FONTE_NUM} fontSize="16" fill={S.tinta}>{c}</text>
+              <text x={(x(i) + x(i + 1)) / 2} y={top + alt + 58} textAnchor="middle" fontFamily={FONTE_UI} fontSize="14" fill={S.mudo}>{d ? `${nf(d.fios.totais[i])} ligações` : ""}</text>
+            </g>
+          ))}
         </svg>
+      </Rolavel>
+      <p style={{ maxWidth: 1280, margin: "0 auto", padding: `8px ${PAD} 44px`, fontSize: 13.5, lineHeight: 1.55, color: S.mudo, boxSizing: "border-box" }}>
+        Cada coluna é uma base, com os registros na ordem própria da fonte; cada fio é uma ligação real entre um registro e outro, pela chave indicada
+        abaixo (amostra de até 420 fios por par de bases). Fontes: ANCINE, dados abertos (conjuntos 10, 22 e 28, agentes econômicos registrados) e levantamento de salas por município.
+      </p>
+    </section>
+  );
+}
+
+/* ——— 3. Camadas no tempo ——— */
+function Camadas({ d, ir }) {
+  const W = 1600, a0 = 2002, a1 = 2027, x0 = 330, x1 = W - 170, alt = 46, gap = 26, top = 40;
+  const x = (a) => x0 + ((a - a0) / (a1 - a0)) * (x1 - x0);
+  const linhas = useMemo(() => {
+    if (!d) return [];
+    const c = d.camadas, b = d.rede.bases;
+    return [
+      { nome: "Agentes do setor", sub: `${nf(b.agentes)} empresas`, retrato: true },
+      { nome: "Contratos do FSA", sub: `${nf(b.contratos)} contratos`, anos: c.contratos },
+      { nome: "Incentivo fiscal", sub: `${nf(b.incentivo)} registros`, anos: c.incentivo },
+      { nome: "Obras lançadas em sala", sub: `${nf(c.obras.length)} obras`, anos: c.obras },
+      { nome: "Receitas do FSA", sub: `${nf(b.receitas)} registros`, anos: c.receitas },
+      { nome: "Retorno ao FSA", sub: `${nf(b.retorno)} contratos`, anos: c.retorno },
+      { nome: "Salas por município", sub: `${nf(b.salas)} salas`, retrato: true },
+    ].sort((p, q) => alfa(p.nome, q.nome));
+  }, [d]);
+  const H = top + Math.max(linhas.length, 7) * (alt + gap) + 40;
+  const anos = []; for (let a = 2005; a <= 2025; a += 5) anos.push(a);
+  return (
+    <section>
+      <div style={{ padding: "20px 0 0" }}>
+        <Rolavel min={860}>
+          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Cobertura no tempo das bases da Sonda" style={{ width: "100%", display: "block" }}>
+            {anos.map((a) => <line key={a} x1={x(a)} x2={x(a)} y1={top - 10} y2={H - 34} stroke={S.linha} />)}
+            {anos.map((a) => <text key={`t${a}`} x={x(a)} y={H - 10} textAnchor="middle" fontFamily={FONTE_NUM} fontSize="16" fill={S.mudo}>{a}</text>)}
+            <text x={x1 + 70} y={H - 10} textAnchor="middle" fontFamily={FONTE_NUM} fontSize="16" fill={S.mudo}>retrato</text>
+            {linhas.map((l, i) => {
+              const y = top + i * (alt + gap);
+              return (
+                <g key={l.nome}>
+                  <text x="40" y={y + 20} fontFamily={FONTE_UI} fontSize="19" fontWeight="700" fill={S.tinta}>{l.nome}</text>
+                  <text x="40" y={y + 42} fontFamily={FONTE_UI} fontSize="15" fill={S.mudo}>{l.sub}</text>
+                  {l.retrato
+                    ? <rect x={x1 + 40} y={y} width="60" height={alt} fill={S.tinta} fillOpacity=".85" />
+                    : l.anos.map((a, j) => {
+                        const xx = x(a + ((j * 0.6180339) % 1));
+                        return <line key={j} x1={xx.toFixed(1)} x2={xx.toFixed(1)} y1={y} y2={y + alt} stroke={S.tinta} strokeOpacity={l.anos.length > 1000 ? 0.18 : 0.45} strokeWidth="1" />;
+                      })}
+                </g>
+              );
+            })}
+          </svg>
+        </Rolavel>
       </div>
-      <div style={{ maxWidth: 1280, margin: "0 auto", padding: `12px ${PAD} 48px`, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "20px 64px", alignItems: "start" }}>
-        <h1 style={{ margin: 0, fontWeight: 750, fontSize: "clamp(28px, 3.2vw, 40px)", lineHeight: 1.12 }}>
-          O que o Fundo Setorial do Audiovisual investe nas obras, e o que volta
-        </h1>
+      <div style={{ maxWidth: 1280, margin: "0 auto", padding: `20px ${PAD} 44px`, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "18px 64px", alignItems: "start" }}>
+        <h1 style={{ margin: 0, fontWeight: 750, fontSize: "clamp(28px, 3.2vw, 42px)", lineHeight: 1.12 }}>{TITULO}</h1>
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          <p style={{ margin: 0, fontSize: 17.5, lineHeight: 1.6 }}>
-            A Sonda reúne contratos, bilheteria, retorno ao fundo e parque exibidor em bases ligadas obra a obra, com fonte,
-            versão e ressalvas, para que essa e outras perguntas sobre a política audiovisual possam ser verificadas.
-          </p>
+          <p style={{ margin: 0, fontSize: 17, lineHeight: 1.6 }}>{TEXTO}</p>
           <Botao ir={ir} />
-          <p style={{ margin: 0, fontSize: 13.5, color: S.mudo, lineHeight: 1.5 }}>
-            Fontes: ANCINE, contratos do FSA (dados abertos, conjunto 22) e retorno por contrato obtido por Lei de Acesso à
-            Informação (protocolo 01481.000708/2026-13), posicionado na data de exibição informada. O retorno só cobre
-            2016–2025 e parte dos contratos; a comparação direta exige os recortes descritos em Análises › Retorno ao FSA por obra.
+          <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: S.mudo }}>
+            Na imagem, cada traço é um registro, posicionado no ano a que se refere (no incentivo fiscal, o ano de emissão do CPB da obra);
+            as bases sem data aparecem como retrato do cadastro atual. Bases em ordem alfabética.
           </p>
         </div>
       </div>
@@ -199,7 +235,6 @@ function Sismo({ d, ir }) {
 
 export function Inicio({ ir }) {
   const d = useDados();
-  const v = variacao();
-  const C = { sonar: Sonar, titulos: Titulos, sismo: Sismo }[v];
+  const C = { rede: Rede, fios: Fios, camadas: Camadas }[variacao()];
   return <div style={{ fontFamily: FONTE_UI, color: S.tinta }}><C d={d} ir={ir} /></div>;
 }

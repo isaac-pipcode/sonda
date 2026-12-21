@@ -45,6 +45,7 @@ const MONO = new Set(["cnpj", "cpb"]);
 
 // recortes de partida: o que a pesquisa costuma perguntar primeiro
 export const PARTIDAS = {
+  obras: { rot: "Obras brasileiras lançadas em sala", ent: "obras", f: {}, ordem: "publico", grupo: "ano", medida: "publico" },
   retorno: { rot: "Retorno do investimento por obra", ent: "obras", f: { fomento: "fsa", retorno: "com" }, ordem: "retorno_fsa", grupo: "porte", medida: "taxa_retorno" },
   ro: { rot: "Rondônia: salas, produtoras e contratos", ent: "municipios", f: { uf: "RO" }, ordem: "salas", grupo: "municipio", medida: "salas" },
   rj: { rot: "Produtoras fluminenses", ent: "agentes", f: { uf: "RJ" }, ordem: "n_contratos", grupo: "municipio", medida: "contratos" },
@@ -374,7 +375,7 @@ function estadoDaPartida(k) {
 }
 
 export function Explorar({ ir }) {
-  const [st, setSt] = useState(() => estadoDaPartida("retorno"));
+  const [st, setSt] = useState(() => estadoDaPartida("obras"));
   const [vista, setVista] = useState("tabela");
   const [meta, setMeta] = useState(null);
   const [res, setRes] = useState(null);

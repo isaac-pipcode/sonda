@@ -26,6 +26,10 @@ const Mono = ({ children }) => <code style={{ fontFamily: FONTE_NUM, fontSize: 1
 
 // bases em ordem alfabética
 const BASES = [
+  ["Agentes econômicos do setor", "ANCINE, dados abertos, cadastro de agentes econômicos registrados", "razão social, CNPJ, município, UF e nível de registro das empresas"],
+  ["Incentivo fiscal", "ANCINE, dados abertos, conjunto 10", "projetos de obras apoiados por mecanismos de incentivo, identificados pelo CPB"],
+  ["Mapa Cultural", "plataforma pública de agentes e espaços culturais (coleta em preparação)", "agentes, espaços e eventos culturais por município"],
+  ["Salas de exibição por município", "levantamento de salas e população por município", "salas, assentos e população de cada município com cinema"],
   ["Bilheteria das obras brasileiras", "ANCINE, dados abertos, conjunto 28", "público e renda por obra lançada em sala, identificada pelo CPB"],
   ["Contratos do Fundo Setorial do Audiovisual", "ANCINE, dados abertos, conjunto 22 (com os conjuntos 3, 10 e 11 para enriquecimento)", "valor contratado e liberado, chamada, proponente e UF"],
   ["RIDAB", "repositório de terceiros com dados oficiais já tratados (ANCINE, IBGE), lido numa revisão fixada", "incentivo fiscal, salas, população e relatórios diários de exibição"],
@@ -61,7 +65,7 @@ export function Sobre() {
           {[...BASES].sort((a, b) => a[0].localeCompare(b[0], "pt-BR", { sensitivity: "base" })).map(([n, f, c]) => <li key={n}><strong>{n}</strong>: {c}. <span style={{ color: S.mudo }}>Fonte: {f}.</span></li>)}
         </ul>
         <P>
-          As bases do FSA, da bilheteria, das receitas e do retorno são tratadas por scripts de ETL em Python e reunidas num arquivo SQLite
+          As bases tabulares (bilheteria, contratos, incentivo, agentes, salas, receitas e retorno) são tratadas por scripts de ETL em Python e reunidas num arquivo SQLite
           (<Mono>fsa.db</Mono>) com camada própria de metadados: cada tabela e cada coluna carregam descrição, fonte, cobertura e ressalvas.
           O arquivo é publicado como versão fechada e identificado por um hash SHA-256. A API só usa a base se o hash conferir com o registrado
           no código, e toda resposta informa a versão lida, o que permite reproduzir qualquer consulta.

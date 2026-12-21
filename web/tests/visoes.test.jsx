@@ -87,12 +87,11 @@ describe("mesa de recorte", () => {
     expect(screen.getByText("Na Sonda, ainda fora da mesa")).toBeTruthy();
     expect(screen.getByText("FILME UM")).toBeTruthy();
     expect(screen.getByText("R$ 7,5 mi")).toBeTruthy();
-    // a partida "retorno" pede obras com FSA, ordenadas pelo contratado
+    // a mesa abre pelas obras lançadas em sala, sem filtro de fomento, ordenadas pelo público
     const url = String(fetch.mock.calls.find((c) => String(c[0]).includes("/api/recorte"))[0]);
     expect(url).toMatch(/entidade=obras/);
-    expect(url).toMatch(/fomento=fsa/);
-    expect(url).toMatch(/retorno=com/);
-    expect(url).toMatch(/medida=taxa_retorno/);
+    expect(url).not.toMatch(/fomento=/);
+    expect(url).toMatch(/medida=publico/);
   });
 
   it("‘Pedir esta base’ leva à fila com o pedido em destaque", async () => {
