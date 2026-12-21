@@ -72,24 +72,22 @@ function Fios() {
   );
 }
 
-// Barra de logos das instituições, em ordem alfabética. Logo sem arquivo ainda aparece
-// como espaço reservado com o nome; basta pôr o arquivo em web/public/logos/ e o caminho aqui.
+// Barra de logos das instituições, em ordem alfabética. Os arquivos (versões em branco,
+// para fundo escuro) vêm de isaac-pipcode/2pontos, public/brand/partners/, recortados.
 const INSTITUICOES = [
-  { nome: "Departamento de Cinema e Vídeo (UFF)", logo: null },
-  { nome: "Instituto de Arte e Comunicação Social (IACS/UFF)", logo: null },
-  { nome: "Programa de Pós-Graduação em Cinema e Audiovisual (PPGCINE/UFF)", logo: "/logos/ppgcine.png", altura: 34 },
-  { nome: "Universidade Federal Fluminense", logo: null },
+  { nome: "Departamento de Cinema e Vídeo (UFF)", logo: "/logos/dcv.png", altura: 34 },
+  { nome: "Instituto de Arte e Comunicação Social (IACS/UFF)", logo: "/logos/iacs.png", altura: 56 },
+  { nome: "Programa de Pós-Graduação em Cinema e Audiovisual (PPGCINE/UFF)", logo: "/logos/ppgcine.png", altura: 48 },
+  { nome: "Universidade Federal Fluminense", logo: "/logos/uff.png", altura: 56 },
 ];
 
 function BarraDeLogos() {
   return (
-    <section aria-label="Instituições" style={{ borderTop: "1px solid #D9DCE0" }}>
-      <ul style={{ maxWidth: 1280, margin: "0 auto", padding: `28px ${PAD}`, listStyle: "none", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "20px 48px", boxSizing: "border-box" }}>
+    <section aria-label="Instituições" style={{ background: S.tinta }}>
+      <ul style={{ maxWidth: 1280, margin: "0 auto", padding: `28px ${PAD}`, listStyle: "none", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "24px 56px", boxSizing: "border-box" }}>
         {[...INSTITUICOES].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map((i) => (
-          <li key={i.nome} style={{ display: "flex", alignItems: "center", minHeight: 56 }}>
-            {i.logo
-              ? <img src={i.logo} alt={i.nome} style={{ height: i.altura || 40, width: "auto", maxWidth: "100%", display: "block" }} />
-              : <span style={{ height: 56, minWidth: 140, padding: "0 16px", display: "flex", alignItems: "center", justifyContent: "center", border: "1px dashed #8A909A", color: "#5B6068", fontSize: 13, textAlign: "center" }}>logo: {i.nome}</span>}
+          <li key={i.nome} style={{ display: "flex", alignItems: "center" }}>
+            <img src={i.logo} alt={i.nome} title={i.nome} style={{ height: i.altura, width: "auto", display: "block" }} />
           </li>
         ))}
       </ul>
