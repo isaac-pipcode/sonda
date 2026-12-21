@@ -117,7 +117,7 @@ const ANALISE = {
   n: 8, mediana_fsa_liberado: 1.3e6, mediana_publico: 2700, cortes_fsa_liberado: [5e5, 1.3e6, 3e6], cortes_publico: [800, 2700, 20000],
   spearman_taxa_x_investimento: 0.06, spearman_taxa_x_publico: 0.42, spearman_taxa_x_publico_por_real: 0.45,
   total: q(8, 0.08, 0.03),
-  quadrantes: { caro_e_grande_publico: q(2, 0.105, 0.05), caro_e_pequeno_publico: q(2, 0.05, 0.02), barato_e_grande_publico: q(2, 0.098, 0.063), barato_e_pequeno_publico: q(2, 0.034, 0.015) },
+  quadrantes: { liberado_acima_publico_acima: q(2, 0.105, 0.05), liberado_acima_publico_ate: q(2, 0.05, 0.02), liberado_ate_publico_acima: q(2, 0.098, 0.063), liberado_ate_publico_ate: q(2, 0.034, 0.015) },
   matriz_investimento_x_publico: [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => ({ ...q(1, 0.05, 0.01 * (j + 1)), q_inv: i + 1, q_pub: j + 1 }))),
 };
 const OBRA = (cpb, obra, fsa_liberado, publico, taxa) => ({ cpb, obra, ano_lancamento: 2018, fsa_liberado, publico, renda: publico * 15, retorno_fsa: taxa * fsa_liberado,
@@ -142,7 +142,7 @@ describe("retorno ao FSA por filme", () => {
     const resultados = screen.getByRole("list", { name: "Resultados da busca" });
     await act(async () => { resultados.querySelector("button").click(); });
     expect(window.location.hash).toBe("#/analises/retorno?c=B1");
-    expect(screen.getByRole("table", { name: /Comparação/ }).textContent).toMatch(/caro, muito público/);
+    expect(screen.getByRole("table", { name: /Comparação/ }).textContent).toMatch(/FSA liberado acima de/);
   });
 });
 

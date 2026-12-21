@@ -90,8 +90,8 @@ def test_hipotese_na_base_real():
     assert h["universo"]["obras_no_teste"] == p["n"] > 200
     q = p["quadrantes"]
     assert sum(g["n"] for g in q.values()) == p["n"]
-    # o achado central: muito público retorna proporcionalmente mais que pouco público
-    assert q["caro_e_grande_publico"]["taxa_agregada"] > q["barato_e_pequeno_publico"]["taxa_agregada"]
+    # o achado central: FSA liberado e público acima das medianas retornam, em proporção, mais que ambos até as medianas
+    assert q["liberado_acima_publico_acima"]["taxa_agregada"] > q["liberado_ate_publico_ate"]["taxa_agregada"]
     assert p["spearman_taxa_x_publico"] > p["spearman_taxa_x_investimento"]
     assert len(p["matriz_investimento_x_publico"]) == 4
     assert h["sensibilidade_ausentes_zero"]["n"] > p["n"]
