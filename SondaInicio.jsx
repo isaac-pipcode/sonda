@@ -81,7 +81,7 @@ const INSTITUICOES = [
   { nome: "Universidade Federal Fluminense", logo: "/logos/uff.png", altura: 56 },
 ];
 
-function BarraDeLogos() {
+export function BarraDeLogos() {
   return (
     <section aria-label="Instituições" style={{ background: S.tinta }}>
       <ul style={{ maxWidth: 1280, margin: "0 auto", padding: `28px ${PAD}`, listStyle: "none", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "24px 56px", boxSizing: "border-box" }}>
@@ -115,7 +115,6 @@ export function Inicio({ ir }) {
         </div>
       </section>
       <div style={{ padding: "16px 0 40px" }}><Fios /></div>
-      <BarraDeLogos />
     </div>
   );
 }

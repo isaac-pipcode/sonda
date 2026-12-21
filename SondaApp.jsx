@@ -2,7 +2,7 @@ import React, { Component, useState, useEffect, useCallback, useRef } from "reac
 import { SondaAPI } from "./sonda_api_client";
 import { BuscaGlobal, CSS_MESA, Explorar, Gaveta, Pedidos } from "./SondaMesa.jsx";
 import { RetornoPorFilme } from "./SondaRetorno.jsx";
-import { Inicio } from "./SondaInicio.jsx";
+import { Inicio, BarraDeLogos } from "./SondaInicio.jsx";
 import { SeriesCruzadas } from "./SondaCruzar.jsx";
 import { Sobre } from "./SondaSobre.jsx";
 
@@ -2266,12 +2266,8 @@ export default function SondaApp() {
       </main>
       <LimiteDeErro><Gaveta ir={ir} /></LimiteDeErro>
 
-      {/* na página inicial, a barra de logos é o último elemento: sem rodapé de texto */}
-      {aid !== "inicio" && <footer style={{ borderTop: `1px solid ${S.linha}` }}>
-        <div style={{ maxWidth: 1280, margin: "0 auto", padding: "20px clamp(16px, 4vw, 40px) 40px", fontSize: 14, color: S.mudo, lineHeight: 1.6 }}>
-          Sonda — Observatório de Dados e Políticas do Audiovisual (UFF).
-        </div>
-      </footer>}
+      {/* rodapé de todas as páginas: a barra de logos das instituições é o último elemento */}
+      <BarraDeLogos />
     </div>
   );
 }
