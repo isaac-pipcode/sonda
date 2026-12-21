@@ -2266,11 +2266,12 @@ export default function SondaApp() {
       </main>
       <LimiteDeErro><Gaveta ir={ir} /></LimiteDeErro>
 
-      <footer style={{ borderTop: `1px solid ${S.linha}` }}>
+      {/* na página inicial, a barra de logos é o último elemento: sem rodapé de texto */}
+      {aid !== "inicio" && <footer style={{ borderTop: `1px solid ${S.linha}` }}>
         <div style={{ maxWidth: 1280, margin: "0 auto", padding: "20px clamp(16px, 4vw, 40px) 40px", fontSize: 14, color: S.mudo, lineHeight: 1.6 }}>
           Sonda — Observatório de Dados e Políticas do Audiovisual (UFF).
         </div>
-      </footer>
+      </footer>}
     </div>
   );
 }
