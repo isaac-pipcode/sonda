@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, act, waitFor } from "@testing-library/react";
 import SondaApp from "../../SondaApp.jsx";
 
-const IDS = ["explorar/mesa", "leituras/investimento", "leituras/obras", "leituras/fundo", "leituras/territorio", "leituras/telas", "cruzar/cruzamentos",
+const IDS = ["explorar/mesa", "explorar/retorno", "leituras/investimento", "leituras/obras", "leituras/fundo", "leituras/territorio", "leituras/telas", "cruzar/cruzamentos",
   "cruzar/encadear", "cruzar/historico", "cruzar/chaves", "bases/catalogo", "pedidos/fila"];
 const envelope = (dados) => ({ ok: true, status: 200, json: async () => ({ dados, proveniencia: [], avisos: [], servido_em: "" }) });
 
@@ -85,7 +85,8 @@ describe("mesa de recorte", () => {
     const url = String(fetch.mock.calls.find((c) => String(c[0]).includes("/api/recorte"))[0]);
     expect(url).toMatch(/entidade=obras/);
     expect(url).toMatch(/fomento=fsa/);
-    expect(url).toMatch(/ordem=fsa_contratado/);
+    expect(url).toMatch(/retorno=com/);
+    expect(url).toMatch(/medida=taxa_retorno/);
   });
 
   it("‘Pedir esta base’ leva à fila com o pedido em destaque", async () => {
@@ -102,5 +103,40 @@ describe("mesa de recorte", () => {
     window.location.hash = "/indicadores/fundo";
     render(<SondaApp />);
     expect(document.querySelector("nav [aria-current=page]").textContent).toBe("Leituras prontas");
+  });
+});
+
+// ——— retorno ao FSA por filme (LAI): a pergunta, a busca e a comparação ———
+const q = (n, taxa_agregada, taxa_mediana) => ({ n, fsa_liberado: 1e6 * n, retorno_fsa: taxa_agregada * 1e6 * n, taxa_agregada, taxa_mediana });
+const ANALISE = {
+  n: 8, mediana_fsa_liberado: 1.3e6, mediana_publico: 2700, cortes_fsa_liberado: [5e5, 1.3e6, 3e6], cortes_publico: [800, 2700, 20000],
+  spearman_taxa_x_investimento: 0.06, spearman_taxa_x_publico: 0.42, spearman_taxa_x_publico_por_real: 0.45,
+  total: q(8, 0.08, 0.03),
+  quadrantes: { caro_e_grande_publico: q(2, 0.105, 0.05), caro_e_pequeno_publico: q(2, 0.05, 0.02), barato_e_grande_publico: q(2, 0.098, 0.063), barato_e_pequeno_publico: q(2, 0.034, 0.015) },
+  matriz_investimento_x_publico: [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => ({ ...q(1, 0.05, 0.01 * (j + 1)), q_inv: i + 1, q_pub: j + 1 }))),
+};
+const OBRA = (cpb, obra, fsa_liberado, publico, taxa) => ({ cpb, obra, ano_lancamento: 2018, fsa_liberado, publico, renda: publico * 15, retorno_fsa: taxa * fsa_liberado,
+  taxa_retorno: taxa, retorno_por_espectador: (taxa * fsa_liberado) / publico, retorno_sobre_renda: 0.2, n_contratos_retorno: 1, n_contratos_fsa: 1, confianca_min: 1, investimento_incompleto: 0, no_teste: true });
+const RETORNO = {
+  obras: [OBRA("B1", "FILME GRANDE", 8e6, 900000, 0.2), OBRA("B2", "FILME PEQUENO", 4e5, 900, 0.01), OBRA("B3", "OUTRO FILME", 2e6, 5000, 0.05)],
+  hipotese: { universo: { obras_com_retorno_informado: 3, obras_no_teste: 3 }, principal: ANALISE, so_vinculo_confirmado: ANALISE, com_investimento_incompleto: ANALISE,
+    sensibilidade_ausentes_zero: ANALISE, por_ano: [{ ano: 2018, ...q(3, 0.08, 0.05), spearman_taxa_x_investimento: 0.1, spearman_taxa_x_publico: 0.5 }], ressalvas: ["Só retornos positivos."] },
+};
+
+describe("retorno ao FSA por filme", () => {
+  it("responde à pergunta, busca e compara filmes, e guarda a seleção no endereço", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url) => envelope(String(url).includes("/api/retorno") ? RETORNO : null)));
+    window.location.hash = "/explorar/retorno";
+    render(<SondaApp />);
+    expect(await screen.findByRole("heading", { level: 1, name: /Retorno ao FSA, filme a filme/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: /3,1 vezes/ })).toBeTruthy();
+    const busca = screen.getByRole("searchbox", { name: /Buscar filme/ });
+    await act(async () => { busca.focus(); });
+    const { fireEvent } = await import("@testing-library/react");
+    fireEvent.change(busca, { target: { value: "grande" } });
+    const resultados = screen.getByRole("list", { name: "Resultados da busca" });
+    await act(async () => { resultados.querySelector("button").click(); });
+    expect(window.location.hash).toBe("#/explorar/retorno?c=B1");
+    expect(screen.getByRole("table", { name: /Comparação/ }).textContent).toMatch(/caro, muito público/);
   });
 });

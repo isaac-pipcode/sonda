@@ -33,7 +33,8 @@ const msgErro = (e) => String(e?.message || e);
 
 // colunas: como formatar cada uma na tabela (as demais saem como texto)
 const FMT_COL = {
-  contratado: mi, liberado: mi, renda: mi, fsa_contratado: mi,
+  contratado: mi, liberado: mi, renda: mi, fsa_contratado: mi, fsa_liberado: mi, retorno_fsa: mi,
+  taxa_retorno: (v) => (v == null ? "—" : `${nf(v * 100, 1)}%`),
   publico: nf, n_incentivos: nf, n_contratos: nf, salas: nf, assentos: nf, populacao: nf, n_agentes: nf,
   razao: (v) => nf(v, 2), salas_100mil: (v) => nf(v, 2),
 };
@@ -42,19 +43,19 @@ const MONO = new Set(["cnpj", "cpb"]);
 
 // recortes de partida: o que a pesquisa costuma perguntar primeiro
 export const PARTIDAS = {
-  retorno: { rot: "Retorno do investimento por obra", ent: "obras", f: { fomento: "fsa" }, ordem: "fsa_contratado", grupo: "regime", medida: "razao" },
+  retorno: { rot: "Retorno do investimento por obra", ent: "obras", f: { fomento: "fsa", retorno: "com" }, ordem: "retorno_fsa", grupo: "porte", medida: "taxa_retorno" },
   ro: { rot: "Rondônia: salas, produtoras e contratos", ent: "municipios", f: { uf: "RO" }, ordem: "salas", grupo: "municipio", medida: "salas" },
   rj: { rot: "Produtoras fluminenses", ent: "agentes", f: { uf: "RJ" }, ordem: "n_contratos", grupo: "municipio", medida: "contratos" },
   livre: { rot: "Recorte livre", ent: "contratos", f: {}, ordem: "contratado", grupo: "ano", medida: "contratado" },
 };
 // filtros aceitos por entidade (os mesmos da API; /api/mesa os confirma)
 const FILTROS_ENT = {
-  contratos: ["uf", "anos", "chamada", "lig", "texto"], obras: ["uf", "anos", "tipo", "fomento", "texto"],
+  contratos: ["uf", "anos", "chamada", "lig", "texto"], obras: ["uf", "anos", "tipo", "fomento", "retorno", "texto"],
   agentes: ["uf", "municipio", "nivel", "comfsa", "texto"], municipios: ["uf", "texto"],
 };
 const UFS = "AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split(" ");
 const ROT_FOMENTO = { fsa: "com FSA", so: "só FSA", ambos: "FSA + incentivo fiscal", sem: "sem FSA" };
-const ROT_GRUPO = { regime: "regime de fomento", ano: "ano", tipo: "tipo", uf: "UF", chamada: "chamada", obra: "ligação com obra", municipio: "município", nivel: "nível", fsa: "com ou sem FSA" };
+const ROT_GRUPO = { regime: "regime de fomento", ano: "ano", tipo: "tipo", uf: "UF", chamada: "chamada", obra: "ligação com obra", municipio: "município", nivel: "nível", fsa: "com ou sem FSA", porte: "custo × público" };
 
 export function abrirFicha(entidade, id) {
   window.dispatchEvent(new CustomEvent("sonda:ficha", { detail: { entidade, id } }));
@@ -204,6 +205,7 @@ function Campo({ k, f, set, meta }) {
   if (k === "chamada") return sel("chamada", "Chamada", (meta?.chamadas || []).map((c) => [c, c]));
   if (k === "tipo") return sel("tipo", "Tipo de obra", (meta?.tipos || []).map((t) => [t, t.toLowerCase()]));
   if (k === "fomento") return sel("fomento", "Fomento", Object.entries(ROT_FOMENTO));
+  if (k === "retorno") return sel("retorno", "Retorno ao FSA (LAI)", [["com", "com retorno informado"], ["sem", "sem retorno informado"]]);
   if (k === "lig") return sel("lig", "Ligação com obra", [["com", "ligados a uma obra"], ["sem", "sem obra"]]);
   if (k === "nivel") return sel("nivel", "Nível na ANCINE", ["1", "2", "3", "4", "5"].map((n) => [n, `nível ${n}`]));
   if (k === "municipio") return <label className="campo">Município<input value={v} placeholder="Niterói" onChange={(e) => set("municipio", e.target.value, true)} /></label>;
@@ -284,6 +286,8 @@ function Tabela({ r, ordem, desc, aoOrdenar, aoPagina }) {
 function fmtMedida(m, v) {
   if (v == null) return "—";
   if (m === "razao") return nf(v, 2);
+  if (m === "taxa_retorno") return `${nf(v * 100, 1)}%`;
+  if (m === "retorno") return mi(v);
   if (["contratado", "liberado", "renda", "fsa"].includes(m)) return mi(v);
   return nf(v);
 }

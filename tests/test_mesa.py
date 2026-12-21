@@ -55,9 +55,22 @@ def test_retorno_por_obra_bate_com_a_visao_pareada(D):
     assert r["titulo"] == "770 obras com fomento do FSA"
     faixas = {f["base"]: f for f in r["faixas"]}
     assert faixas["Contratos do FSA"]["pct"] == 100.0
-    assert faixas["Retorno ao FSA por obra"]["estado"] == "ausente"
     assert faixas["Público por município e ano"]["estado"] == "fora"
-    assert "n" not in faixas["Retorno ao FSA por obra"]     # ausência não é zero
+    ret = faixas["Retorno ao FSA por obra"]
+    if D.tem_retorno:                                       # base com a tabela da LAI
+        assert ret["estado"] == "factual" and 0 < ret["n"] < 770
+    else:
+        assert ret["estado"] == "ausente" and "n" not in ret   # ausência não é zero
+
+
+def test_filtro_e_grupo_do_retorno_lai(D):
+    if not D.tem_retorno:
+        pytest.skip("base sem a tabela da LAI")
+    com = mesa.recorte("obras", {"fomento": "fsa", "retorno": "com"}, D=D)
+    sem = mesa.recorte("obras", {"fomento": "fsa", "retorno": "sem"}, D=D)
+    assert com["total"] + sem["total"] == 770
+    g = mesa.recorte("obras", {"fomento": "fsa", "retorno": "com"}, grupo="porte", medida="taxa_retorno", D=D)["grafico"]
+    assert len(g["barras"]) == 4 and all(0 < b["valor"] < 1 for b in g["barras"])
 
 
 def test_regimes_so_fsa_e_com_incentivo_particionam_o_recorte(D):
@@ -100,12 +113,18 @@ def test_rondonia_tem_seis_municipios_com_sala(D):
     assert all(m["uf"] == "RO" for m in r["linhas"])
 
 
-def test_ficha_da_obra_declara_o_retorno_ausente(D):
-    o = next(o for o in D.obras if o["n_contratos"])
-    f = mesa.ficha("obras", o["cpb"], D=D)
+def test_ficha_da_obra_declara_o_retorno(D):
+    """Com a LAI, a ficha traz o devolvido; sem retorno informado, nulo (não zero)."""
+    sem = next(o for o in D.obras if o["n_contratos"] and o.get("retorno_fsa") is None)
+    f = mesa.ficha("obras", sem["cpb"], D=D)
     assert f["retorno"]["devolvido_ao_fsa"] is None
-    assert len(f["ligacoes"]["contratos"]) == o["n_contratos"]
-    assert any(e["estado"] == "ausente" and e["pedido"] == "retorno" for e in f["elos"])
+    assert len(f["ligacoes"]["contratos"]) == sem["n_contratos"]
+    if not D.tem_retorno:
+        assert any(e["estado"] == "ausente" and e["pedido"] == "retorno" for e in f["elos"])
+        return
+    com = next(o for o in D.obras if o["n_contratos"] and o.get("retorno_fsa"))
+    fc = mesa.ficha("obras", com["cpb"], D=D)
+    assert fc["retorno"]["devolvido_ao_fsa"] == pytest.approx(com["retorno_fsa"])
 
 
 def test_ficha_inexistente(D):

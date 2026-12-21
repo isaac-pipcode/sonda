@@ -13,7 +13,7 @@ from fastapi.responses import PlainTextResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from . import fsa, mesa
+from . import fsa, mesa, retorno
 from .db import connect
 from .provenance import envelope
 
@@ -86,6 +86,17 @@ def ficha(entidade: str, id_: str):
     if res is None:
         raise HTTPException(404, f"{entidade} {id_} não encontrado")
     return envelope(res, proveniencia=fsa.proveniencia_base())
+
+
+@router.get("/api/retorno")
+def retorno_por_obra():
+    """Retorno ao FSA por obra (LAI 01481.000708/2026-13) e a leitura da hipótese
+    porte × público × taxa de retorno. 404 se a base não tem a tabela da LAI."""
+    _exige_fsa()
+    if not retorno.disponivel():
+        raise HTTPException(404, "esta versão da base FSA não traz o retorno por obra (LAI)")
+    res = retorno.painel()
+    return envelope(res, proveniencia=fsa.proveniencia_base(), avisos=res["hipotese"]["ressalvas"])
 
 
 @router.get("/api/busca")

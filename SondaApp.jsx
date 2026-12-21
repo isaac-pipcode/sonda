@@ -1,13 +1,15 @@
 import React, { Component, useState, useEffect, useCallback, useRef } from "react";
 import { SondaAPI } from "./sonda_api_client";
 import { BuscaGlobal, CSS_MESA, Explorar, Gaveta, Pedidos } from "./SondaMesa.jsx";
+import { RetornoPorFilme } from "./SondaRetorno.jsx";
 
 /*
   SONDA — interface (Observatório de Dados e Políticas do Audiovisual, UFF)
   ========================================================================
   Áreas, nomeadas pelo que se faz nelas:
 
-   1. Explorar           — a mesa de recorte (tela inicial; ver SondaMesa.jsx)
+   1. Explorar           — a mesa de recorte (tela inicial; ver SondaMesa.jsx) e o retorno
+                           ao FSA por filme (LAI; ver SondaRetorno.jsx)
    2. Leituras prontas   — séries anuais, filme a filme, o fundo, território, o caminho à tela
    3. Cruzar bases       — cruzamentos, encadeamento, histórico e chaves (dados de demonstração)
    4. Bases              — as bases reunidas, com download e citação
@@ -2100,7 +2102,10 @@ function Mono({ cor, children }) {
 }
 // Navegação: três áreas nomeadas pelo que se faz nelas; cada uma com as suas telas.
 const AREAS = [
-  { id: "explorar", rotulo: "Explorar", telas: [{ id: "mesa", rotulo: "Mesa de recorte", comp: Explorar }] },
+  { id: "explorar", rotulo: "Explorar", telas: [
+    { id: "mesa", rotulo: "Mesa de recorte", comp: Explorar },
+    { id: "retorno", rotulo: "Retorno ao FSA por filme", comp: RetornoPorFilme },
+  ] },
   { id: "leituras", rotulo: "Leituras prontas", telas: [
     { id: "investimento", rotulo: "Quanto se investe e se vê", comp: Investimento },
     { id: "obras", rotulo: "Filme a filme", comp: PorFilme },
@@ -2119,6 +2124,7 @@ const AREAS = [
 ];
 // endereços antigos (#/painel…) continuam valendo.
 const ALIAS = {
+  retorno: "explorar/retorno",
   painel: "leituras/investimento", territorio: "leituras/territorio", ligacoes: "leituras/telas",
   catalogo: "bases/catalogo", percurso: "cruzar/encadear", trajetoria: "cruzar/historico", cruzamentos: "cruzar/cruzamentos",
 };
