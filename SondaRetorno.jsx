@@ -11,8 +11,8 @@ import { abrirFicha } from "./SondaMesa.jsx";
   (/api/retorno); a tela só lê.
 
   Quatro blocos, nesta ordem:
-   1. A pergunta: filme caro e de muito público retorna, em proporção, mais?
-      Quadrantes (mediana de custo × mediana de público) e a matriz de quartis,
+   1. A pergunta: a taxa de retorno varia com o FSA liberado e com o público?
+      Quadrantes (mediana do FSA liberado × mediana de público) e a matriz de quartis,
       com a escolha do universo (principal e as três variantes de sensibilidade).
    2. Dispersão FSA liberado × taxa de retorno, com o público no tamanho do ponto.
    3. Busca rápida e comparação lado a lado (até 6 filmes; o link guarda a seleção).
@@ -56,18 +56,66 @@ const MEDIDAS = [
   ["n_contratos_fsa", "Contratos FSA ligados à obra", (v) => nf(v)],
 ];
 
+// definição de cada medida, mostrada no (i) ao lado do rótulo
+const DEFINICOES = {
+  fsa_liberado: "Soma do valor liberado pelo FSA nos contratos ligados à obra (produção, comercialização e suporte automático). Fonte: ANCINE, contratos do FSA (dados abertos, conjunto 22). R$ correntes.",
+  retorno_fsa: "Valor devolvido ao FSA pela obra de 01/01/2016 a 31/12/2025, somado entre os seus contratos. Fonte: ANCINE, resposta ao pedido de LAI 01481.000708/2026-13. A planilha só traz retornos positivos.",
+  taxa_retorno: "Retorno ao FSA dividido pelo FSA liberado na obra. 10% significa que voltaram ao fundo R$ 0,10 por real liberado.",
+  publico: "Total de ingressos vendidos em salas de exibição. Fonte: ANCINE, bilheteria das obras brasileiras (dados abertos, conjunto 28).",
+  renda: "Renda bruta de bilheteria em salas, antes das partes do exibidor e da distribuidora. Fonte: ANCINE, conjunto 28. R$ correntes.",
+  retorno_por_espectador: "Retorno ao FSA dividido pelo público em salas.",
+  retorno_sobre_renda: "Retorno ao FSA dividido pela renda bruta em salas. Acima de 100%, a obra devolveu mais do que arrecadou em salas: parte do retorno vem de outras janelas (TV, VoD, licenciamento).",
+  n_contratos_retorno: "Número de contratos da obra que aparecem na planilha da LAI com retorno positivo.",
+  n_contratos_fsa: "Número de contratos do FSA ligados à obra na série de contratos.",
+};
+
+// (i): definição sob demanda, por clique ou toque (o title cobre o cursor)
+function Info({ texto }) {
+  const [aberto, setAberto] = useState(false);
+  return (
+    <span style={{ position: "relative", display: "inline-block", marginLeft: 6, verticalAlign: "middle" }}>
+      <button type="button" aria-label="O que é isto?" aria-expanded={aberto} title={texto} onClick={() => setAberto(!aberto)}
+        style={{ width: 22, height: 22, borderRadius: "50%", border: `1px solid ${S.mudo}`, background: S.papel, color: S.mudo, fontFamily: FONTE_UI, fontSize: 12.5, fontWeight: 700, lineHeight: "20px", padding: 0, cursor: "pointer" }}>i</button>
+      {aberto && (
+        <span role="note" style={{ position: "absolute", zIndex: 5, top: 28, left: 0, width: 280, padding: "10px 12px", background: S.tinta, color: S.papel, fontSize: 13.5, fontWeight: 400, lineHeight: 1.45, boxShadow: "0 6px 18px rgba(0,0,0,.2)" }}>{texto}</span>
+      )}
+    </span>
+  );
+}
+
+// "Como ler esta tela": critérios da leitura principal, em ordem alfabética do termo
+function ComoLer({ h }) {
+  const a = h?.principal, u = h?.universo;
+  const itens = [
+    ["Grupos", a ? `as obras são separadas pela mediana do FSA liberado (${reais(a.mediana_fsa_liberado)}) e pela mediana do público (${nf(a.mediana_publico)} espectadores), o que forma quatro grupos de tamanho parecido. A mediana divide as obras em duas metades sem fixar um limite arbitrário; a tabela de quartis detalha a mesma divisão em quatro faixas. O FSA liberado é o investimento do fundo na obra, não o orçamento total do filme, que a base não registra.` : null],
+    ["Leitura principal", u ? `${nf(u.obras_no_teste)} obras que (1) foram lançadas em sala entre ${u.ano_de} e ${u.ano_ate}, porque o retorno informado cobre só 2016–2025: obras anteriores já teriam devolvido parte do valor fora da janela, e obras de 2024–2025 ainda não tiveram tempo de retornar; (2) têm FSA liberado e bilheteria conhecidos; (3) têm ligação contrato→obra com confiança de pelo menos ${nf(u.confianca_min, 2)}; (4) têm o investimento completo na base (saem ${nf(u.obras_com_investimento_incompleto)}).` : null],
+    ["Taxa agregada e taxa mediana", "a taxa agregada é a soma dos retornos do grupo dividida pela soma do FSA liberado no grupo, e por isso pesa mais as obras com mais investimento; a taxa mediana é a da obra típica do grupo. As duas aparecem lado a lado."],
+    ["Variantes", u ? `os botões acima dos grupos refazem a leitura com só os vínculos confirmados, com as obras de investimento possivelmente incompleto, ou contando como retorno zero as ${nf(u.obras_fsa_sem_retorno_informado)} obras com FSA que não constam da planilha da LAI. Se o resultado se mantém nas variantes, ele não depende dessas escolhas.` : null],
+  ].filter(([, t]) => t).sort((x, y) => alfa(x[0], y[0]));
+  return (
+    <details style={{ border: `1px solid ${S.linha}`, padding: "12px 16px", maxWidth: 980 }}>
+      <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: 16, minHeight: 28 }}>Como ler esta tela</summary>
+      <dl style={{ margin: "12px 0 0", display: "flex", flexDirection: "column", gap: 10, fontSize: 15, lineHeight: 1.55 }}>
+        {itens.map(([t, d]) => <div key={t}><dt style={{ display: "inline", fontWeight: 700 }}>{t}: </dt><dd style={{ display: "inline", margin: 0 }}>{d}</dd></div>)}
+      </dl>
+    </details>
+  );
+}
+
 const UNIVERSOS = [
   ["principal", "Leitura principal"],
   ["so_vinculo_confirmado", "Só vínculo confirmado"],
   ["com_investimento_incompleto", "Com investimento possivelmente incompleto"],
   ["sensibilidade_ausentes_zero", "Obras sem retorno informado = zero"],
 ];
+// grupos da leitura: rótulos literais, com os cortes da mediana em números
 const QUADRANTES = [
-  ["barato_e_grande_publico", "Barato, muito público"],
-  ["barato_e_pequeno_publico", "Barato, pouco público"],
-  ["caro_e_grande_publico", "Caro, muito público"],
-  ["caro_e_pequeno_publico", "Caro, pouco público"],
+  ["liberado_acima_publico_acima", true, true],
+  ["liberado_acima_publico_ate", true, false],
+  ["liberado_ate_publico_acima", false, true],
+  ["liberado_ate_publico_ate", false, false],
 ];
+const rotQuadrante = (inv, pub, a) => `FSA liberado ${inv ? "acima de" : "até"} ${reais(a?.mediana_fsa_liberado)} · público ${pub ? "acima de" : "até"} ${nf(a?.mediana_publico)}`;
 
 // seleção da comparação no hash (#/analises/retorno?c=CPB1,CPB2): link compartilhável
 function lerSelecao() {
@@ -84,7 +132,7 @@ function gravarSelecao(cpbs) {
 }
 
 const quadranteDe = (o, a) => (a?.mediana_fsa_liberado == null || o.fsa_liberado == null || o.publico == null ? null
-  : `${o.fsa_liberado > a.mediana_fsa_liberado ? "caro" : "barato"}, ${o.publico > a.mediana_publico ? "muito" : "pouco"} público`);
+  : rotQuadrante(o.fsa_liberado > a.mediana_fsa_liberado, o.publico > a.mediana_publico, a));
 
 // ——— blocos ———
 const caixa = { border: `1px solid ${S.linha}`, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 6, minWidth: 0 };
@@ -106,7 +154,7 @@ function Hipotese({ h, universo, setUniverso }) {
   if (!a || !a.quadrantes) return <p style={{ margin: 0, color: S.mudo }}>Obras insuficientes para esta leitura.</p>;
   const q = a.quadrantes;
   const maxTaxa = Math.max(...QUADRANTES.map(([k]) => q[k]?.taxa_agregada || 0));
-  const cg = q.caro_e_grande_publico, bp = q.barato_e_pequeno_publico, bg = q.barato_e_grande_publico;
+  const cg = q.liberado_acima_publico_acima, bp = q.liberado_ate_publico_ate, bg = q.liberado_ate_publico_acima;
   const vezes = cg?.taxa_agregada && bp?.taxa_agregada ? cg.taxa_agregada / bp.taxa_agregada : null;
   const matriz = a.matriz_investimento_x_publico || [];
   const maxCel = Math.max(0.0001, ...matriz.flat().map((c) => c.taxa_mediana || 0));
@@ -117,10 +165,10 @@ function Hipotese({ h, universo, setUniverso }) {
   return (
     <section aria-labelledby="h-hip" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <h2 id="h-hip" style={{ margin: 0, fontSize: 22, fontWeight: 700, lineHeight: 1.3, maxWidth: 900 }}>
-        {vezes != null && <>Filme caro e de muito público devolve ao FSA, em proporção, <span style={{ color: S.sinalTxt }}>{nf(vezes, 1)} vezes</span> o que devolve o barato de pouco público. </>}
+        {vezes != null && <>Nas obras com FSA liberado e público acima das medianas, a taxa de retorno agregada é <span style={{ color: S.sinalTxt }}>{nf(vezes, 1)} vezes</span> a das obras com ambos até as medianas. </>}
         {(a.spearman_taxa_x_publico ?? 0) - (a.spearman_taxa_x_investimento ?? 0) > 0.15
-          ? <>Mas o que acompanha a taxa é o público, não o custo{bg && cg ? <>: com muito público, o filme barato devolve {pct(bg.taxa_agregada)} e o caro {pct(cg.taxa_agregada)}</> : null}.</>
-          : <>Neste universo, custo e público acompanham a taxa em grau parecido.</>}
+          ? <>A taxa se associa mais ao público do que ao FSA liberado{bg && cg ? <>: entre as obras com público acima da mediana, ela é de {pct(bg.taxa_agregada)} com FSA até a mediana e de {pct(cg.taxa_agregada)} com FSA acima</> : null}.</>
+          : <>Neste universo, o FSA liberado e o público se associam à taxa em grau parecido.</>}
       </h2>
       <div role="radiogroup" aria-label="Universo da leitura" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {UNIVERSOS.filter(([k]) => h[k]).sort((a, b) => alfa(a[1], b[1])).map(([k, r]) => (
@@ -129,8 +177,8 @@ function Hipotese({ h, universo, setUniverso }) {
         ))}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
-        {QUADRANTES.map(([k, r]) => {
-          const g = q[k];
+        {QUADRANTES.map(([k, inv, pub]) => {
+          const g = q[k], r = rotQuadrante(inv, pub, a);
           return (
             <div key={k} style={caixa}>
               <span style={{ fontSize: 14.5, fontWeight: 700 }}>{r}</span>
@@ -144,14 +192,14 @@ function Hipotese({ h, universo, setUniverso }) {
         })}
       </div>
       <p style={{ margin: 0, fontSize: 14.5, color: S.mudo, lineHeight: 1.5, maxWidth: 900 }}>
-        "Caro" = FSA liberado acima da mediana ({reais(a.mediana_fsa_liberado)}); "muito público" = acima da mediana ({nf(a.mediana_publico)} espectadores).
-        Correlação de postos com a taxa: custo <strong style={{ color: S.tinta }}>{rho(a.spearman_taxa_x_investimento)}</strong>, público <strong style={{ color: S.tinta }}>{rho(a.spearman_taxa_x_publico)}</strong>,
+        Os cortes são as medianas do FSA liberado ({reais(a.mediana_fsa_liberado)}) e do público ({nf(a.mediana_publico)} espectadores) nas obras desta leitura.
+        Correlação de postos com a taxa: FSA liberado <strong style={{ color: S.tinta }}>{rho(a.spearman_taxa_x_investimento)}</strong>, público <strong style={{ color: S.tinta }}>{rho(a.spearman_taxa_x_publico)}</strong>,
         público por real investido <strong style={{ color: S.tinta }}>{rho(a.spearman_taxa_x_publico_por_real)}</strong>. Descreve associação, não causa.
       </p>
 
       {matriz.length === 4 && (
         <figure style={{ margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-          <figcaption style={{ fontSize: 16, fontWeight: 700 }}>Taxa da obra típica (mediana), por faixa de custo e de público</figcaption>
+          <figcaption style={{ fontSize: 16, fontWeight: 700 }}>Taxa da obra típica (mediana), por faixa de FSA liberado e de público</figcaption>
           <div style={{ overflowX: "auto" }}>
             <table style={{ borderCollapse: "separate", borderSpacing: 2, fontSize: 14, minWidth: 620 }}>
               <thead>
@@ -179,8 +227,8 @@ function Hipotese({ h, universo, setUniverso }) {
             </table>
           </div>
           <p style={{ margin: 0, fontSize: 14, color: S.mudo, lineHeight: 1.5, maxWidth: 900 }}>
-            Como ler: cada coluna fixa uma faixa de público, e de cima para baixo o custo sobe; cada linha fixa uma faixa de custo, e da esquerda para a direita o público sobe.
-            Faixas em quartis (um quarto das obras cada). Células com poucas obras oscilam muito; passe o cursor para ver a taxa agregada.
+            Como ler: cada coluna fixa uma faixa de público, e de cima para baixo o FSA liberado aumenta; cada linha fixa uma faixa de FSA liberado, e da esquerda para a direita o público aumenta.
+            Faixas em quartis (um quarto das obras cada). Células com menos obras oscilam mais; passe o cursor para ver a taxa agregada.
           </p>
         </figure>
       )}
@@ -319,7 +367,7 @@ function Comparacao({ obras, sel, aoAlternar, analise }) {
         <tbody>
           {[...MEDIDAS].sort((a, b) => alfa(a[1], b[1])).map(([k, rot, f]) => (
             <tr key={k} style={{ borderBottom: `1px solid ${S.linha}` }}>
-              <th scope="row" style={{ textAlign: "left", fontWeight: 600, padding: 8 }}>{rot}</th>
+              <th scope="row" style={{ textAlign: "left", fontWeight: 600, padding: 8 }}>{rot}{DEFINICOES[k] && <Info texto={DEFINICOES[k]} />}</th>
               {lista.map((o) => (
                 <td key={o.cpb} style={{ padding: 8, fontFamily: FONTE_NUM, color: o[k] == null ? S.hachura : S.tinta }}>
                   {f(o[k])}{comBarra.has(k) && <Barra v={o[k]} max={maxDe(k)} cor={k === "taxa_retorno" ? S.sinal : S.sonar} />}
@@ -455,7 +503,7 @@ export function RetornoPorFilme() {
           <p style={{ margin: 0, maxWidth: 780, fontSize: 16, lineHeight: 1.5, color: S.mudo }}>
             Valores devolvidos ao Fundo Setorial do Audiovisual por longa-metragem entre 2016 e 2025, informados pela ANCINE em resposta a pedido de
             acesso à informação (LAI 01481.000708/2026-13), relacionados ao FSA liberado em cada obra e ao seu desempenho em salas. A página examina
-            se filmes de maior orçamento e maior público retornam, em proporção, mais ao fundo.
+            se a taxa de retorno ao fundo varia com o FSA liberado na obra e com o público em salas.
             {u && <> {nf(u.obras_com_retorno_informado)} obras com retorno informado; {nf(u.obras_no_teste)} entram na leitura principal.</>}
           </p>
         </div>
@@ -468,6 +516,7 @@ export function RetornoPorFilme() {
 
       {h && (
         <>
+          <ComoLer h={h} />
           <Hipotese h={h} universo={universo} setUniverso={setUniverso} />
 
           <section aria-labelledby="h-comp" style={{ display: "flex", flexDirection: "column", gap: 14, borderTop: `1px solid ${S.linha}`, paddingTop: 20 }}>
@@ -484,7 +533,7 @@ export function RetornoPorFilme() {
 
           <section aria-labelledby="h-disp" style={{ display: "flex", flexDirection: "column", gap: 12, borderTop: `1px solid ${S.linha}`, paddingTop: 20 }}>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between" }}>
-              <h2 id="h-disp" style={{ margin: 0, fontSize: 21, fontWeight: 700 }}>Custo e taxa de retorno, obra a obra</h2>
+              <h2 id="h-disp" style={{ margin: 0, fontSize: 21, fontWeight: 700 }}>FSA liberado e taxa de retorno, obra a obra</h2>
               <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, fontSize: 14.5 }}>
                 <input type="checkbox" checked={soTeste} onChange={(e) => setSoTeste(e.target.checked)} style={{ width: 20, height: 20 }} /> Só obras da leitura principal
               </label>
@@ -499,7 +548,7 @@ export function RetornoPorFilme() {
               <div style={{ overflowX: "auto" }}>
                 <table style={{ borderCollapse: "collapse", fontSize: 14, minWidth: 640 }}>
                   <thead><tr style={{ borderBottom: `2px solid ${S.tinta}` }}>
-                    {["Ano", "Obras", "FSA liberado", "Retorno", "Taxa agregada", "Taxa mediana", "Postos: taxa × custo", "Postos: taxa × público"].map((c) => <th key={c} scope="col" style={{ padding: 8, textAlign: c === "Ano" ? "left" : "right" }}>{c}</th>)}
+                    {["Ano", "Obras", "FSA liberado", "Retorno", "Taxa agregada", "Taxa mediana", "Postos: taxa × FSA liberado", "Postos: taxa × público"].map((c) => <th key={c} scope="col" style={{ padding: 8, textAlign: c === "Ano" ? "left" : "right" }}>{c}</th>)}
                   </tr></thead>
                   <tbody>
                     {h.por_ano.map((a) => (

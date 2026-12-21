@@ -91,7 +91,7 @@ def ficha(entidade: str, id_: str):
 @router.get("/api/retorno")
 def retorno_por_obra():
     """Retorno ao FSA por obra (LAI 01481.000708/2026-13) e a leitura da hipótese
-    porte × público × taxa de retorno. 404 se a base não tem a tabela da LAI."""
+    FSA liberado × público × taxa de retorno. 404 se a base não tem a tabela da LAI."""
     _exige_fsa()
     if not retorno.disponivel():
         raise HTTPException(404, "esta versão da base FSA não traz o retorno por obra (LAI)")

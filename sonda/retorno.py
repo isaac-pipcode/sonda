@@ -1,5 +1,5 @@
-"""Retorno ao FSA por obra — e a pergunta: filme caro e de muito público retorna, em
-proporção, mais ao fundo do que filme barato e de pouco público?
+"""Retorno ao FSA por obra — e a pergunta: obras com FSA liberado e público acima das
+medianas retornam, em proporção, mais ao fundo do que obras com ambos até as medianas?
 
 Fonte do retorno: resposta da ANCINE ao pedido de LAI 01481.000708/2026-13
 (`fato_retorno_fsa_contrato`, consolidada por obra em `vw_retorno_obra`). O
@@ -12,7 +12,8 @@ Medida central: TAXA DE RETORNO = retorno ao FSA (2016–2025) ÷ FSA liberado n
 Escolhas declaradas (vão também nas ressalvas da resposta):
   · universo: obras com retorno informado, investimento ligado e bilheteria, lançadas
     de 2016 a 2023 (a janela de retorno começa em 2016; 2024–25 ainda não amadureceram);
-  · "caro" e "pequeno" = acima / até a mediana do FSA liberado; idem para público;
+  · grupos = acima de / até a mediana do FSA liberado, cruzado com acima de / até a
+    mediana do público (rótulos literais, sem adjetivos);
   · a taxa agregada de um grupo é Σ retorno ÷ Σ liberado (pesa pelo tamanho); a
     mediana descreve a obra típica; as duas vão lado a lado;
   · sensibilidade: obras com FSA e bilheteria no mesmo período que NÃO constam da
@@ -108,16 +109,16 @@ def _resumo(grupo: list[dict]) -> dict:
 
 
 def _analise(L: list[dict]) -> dict:
-    """Correlações, quadrantes (caro×público) e a matriz de quartis de um universo."""
+    """Correlações, quadrantes (FSA liberado × público) e a matriz de quartis de um universo."""
     if len(L) < 8:
         return {"n": len(L)}
     m_inv = statistics.median(o["fsa_liberado"] for o in L)
     m_pub = statistics.median(o["publico"] for o in L)
     quad = {
-        "caro_e_grande_publico": [o for o in L if o["fsa_liberado"] > m_inv and o["publico"] > m_pub],
-        "caro_e_pequeno_publico": [o for o in L if o["fsa_liberado"] > m_inv and o["publico"] <= m_pub],
-        "barato_e_grande_publico": [o for o in L if o["fsa_liberado"] <= m_inv and o["publico"] > m_pub],
-        "barato_e_pequeno_publico": [o for o in L if o["fsa_liberado"] <= m_inv and o["publico"] <= m_pub],
+        "liberado_acima_publico_acima": [o for o in L if o["fsa_liberado"] > m_inv and o["publico"] > m_pub],
+        "liberado_acima_publico_ate": [o for o in L if o["fsa_liberado"] > m_inv and o["publico"] <= m_pub],
+        "liberado_ate_publico_acima": [o for o in L if o["fsa_liberado"] <= m_inv and o["publico"] > m_pub],
+        "liberado_ate_publico_ate": [o for o in L if o["fsa_liberado"] <= m_inv and o["publico"] <= m_pub],
     }
     q_inv = statistics.quantiles([o["fsa_liberado"] for o in L], n=4)
     q_pub = statistics.quantiles([o["publico"] for o in L], n=4)

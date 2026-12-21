@@ -62,7 +62,7 @@ const NOME_ENT = { contratos: "Contratos", obras: "Obras", agentes: "Agentes", m
 const ROT_FILTRO = { uf: "UF", anos: "Ano", tipo: "Tipo de obra", fomento: "Fomento", retorno: "Retorno ao FSA (LAI)", chamada: "Chamada",
   lig: "Ligação com obra", nivel: "Nível na ANCINE", municipio: "Município", comfsa: "Só com contrato do FSA", texto: "Contém" };
 const ROT_FOMENTO = { fsa: "com FSA", so: "só FSA", ambos: "FSA + incentivo fiscal", sem: "sem FSA" };
-const ROT_GRUPO = { regime: "regime de fomento", ano: "ano", tipo: "tipo", uf: "UF", chamada: "chamada", obra: "ligação com obra", municipio: "município", nivel: "nível", fsa: "com ou sem FSA", porte: "custo × público" };
+const ROT_GRUPO = { regime: "regime de fomento", ano: "ano", tipo: "tipo", uf: "UF", chamada: "chamada", obra: "ligação com obra", municipio: "município", nivel: "nível", fsa: "com ou sem FSA", porte: "FSA liberado × público" };
 
 export function abrirFicha(entidade, id) {
   window.dispatchEvent(new CustomEvent("sonda:ficha", { detail: { entidade, id } }));

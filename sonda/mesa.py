@@ -221,7 +221,7 @@ def _taxa_agregada(L: list[dict]) -> Optional[float]:
     return _soma(f, "retorno_fsa") / b if b else None
 
 
-# Cortes do "porte" (FSA liberado × público): medianas das obras do teste da hipótese
+# Cortes do agrupamento "porte" (FSA liberado × público): medianas das obras do teste da hipótese
 # (2016–2023, retorno informado, investimento ligado), ver sonda/retorno.py.
 CORTE_LIBERADO = 1_300_000
 CORTE_PUBLICO = 2_700
@@ -230,9 +230,10 @@ CORTE_PUBLICO = 2_700
 def _porte(r: dict) -> str:
     if not r.get("fsa_liberado"):
         return "sem FSA liberado"
-    caro = "caro" if r["fsa_liberado"] > CORTE_LIBERADO else "barato"
-    pub = "grande público" if (r.get("publico") or 0) > CORTE_PUBLICO else "pequeno público"
-    return f"{caro} e {pub}"
+    """Rótulo literal do grupo, com os cortes em números (sem adjetivos)."""
+    inv = "acima de" if r["fsa_liberado"] > CORTE_LIBERADO else "até"
+    pub = "acima de" if (r.get("publico") or 0) > CORTE_PUBLICO else "até"
+    return f"FSA liberado {inv} R$ 1,3 mi · público {pub} 2.700"
 
 
 def _razao_agregada(L: list[dict]) -> Optional[float]:
