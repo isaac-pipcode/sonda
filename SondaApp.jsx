@@ -2113,7 +2113,7 @@ function Mono({ cor, children }) {
 const AREAS = [
   { id: "inicio", rotulo: "Início", oculta: true, telas: [{ id: "sonda", rotulo: "Início", comp: Inicio }] },
   { id: "explorar", rotulo: "Explorar", telas: [{ id: "mesa", rotulo: "Mesa de recorte", comp: Explorar }] },
-  { id: "analises", rotulo: "Análises", padrao: "investimento", telas: [
+  { id: "analises", rotulo: "Análises", padrao: "obras", telas: [
     { id: "investimento", rotulo: "Investimento × público", comp: Investimento },
     { id: "retorno", rotulo: "Retorno ao FSA por obra", comp: RetornoPorFilme },
     { id: "obras", rotulo: "Desempenho das obras", comp: PorFilme },
@@ -2261,7 +2261,7 @@ export default function SondaApp() {
         </nav>
       )}
 
-      <main style={{ maxWidth: 1280, margin: "0 auto", padding: "28px clamp(16px, 4vw, 40px) 64px" }}>
+      <main style={aid === "inicio" ? { margin: 0, padding: 0 } : { maxWidth: 1280, margin: "0 auto", padding: "28px clamp(16px, 4vw, 40px) 64px" }}>
         <div className="view" key={`${rota}?${query}`}><LimiteDeErro><Atual ir={ir} /></LimiteDeErro></div>
       </main>
       <LimiteDeErro><Gaveta ir={ir} /></LimiteDeErro>
