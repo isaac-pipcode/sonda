@@ -3,7 +3,7 @@ import { SondaAPI } from "./sonda_api_client";
 import { abrirFicha } from "./SondaMesa.jsx";
 
 /*
-  SONDA — Retorno ao FSA, filme a filme (Explorar › Retorno ao FSA)
+  SONDA — Retorno ao FSA por obra (Pesquisas › Retorno ao FSA por obra)
   =================================================================
   Fonte: resposta da ANCINE ao pedido de LAI 01481.000708/2026-13 (retorno de
   2016 a 2025 por contrato de investimento), ligada à obra pelo CPB e cruzada com
@@ -67,7 +67,7 @@ const QUADRANTES = [
   ["barato_e_pequeno_publico", "Barato, pouco público"],
 ];
 
-// seleção da comparação no hash (#/explorar/retorno?c=CPB1,CPB2): link compartilhável
+// seleção da comparação no hash (#/pesquisas/retorno?c=CPB1,CPB2): link compartilhável
 function lerSelecao() {
   const h = typeof window !== "undefined" ? window.location.hash : "";
   const i = h.indexOf("?");
@@ -75,7 +75,7 @@ function lerSelecao() {
   return c ? c.split(",").filter(Boolean).slice(0, MAX_COMPARAR) : [];
 }
 function gravarSelecao(cpbs) {
-  const base = window.location.hash.split("?")[0] || "#/explorar/retorno";
+  const base = window.location.hash.split("?")[0] || "#/pesquisas/retorno";
   const q = cpbs.length ? `?c=${cpbs.join(",")}` : "";
   // replaceState não dispara hashchange: a tela não é remontada a cada clique
   window.history?.replaceState?.(null, "", `${base}${q}`);
@@ -446,9 +446,11 @@ export function RetornoPorFilme() {
     <div style={{ display: "flex", flexDirection: "column", gap: 28, fontFamily: FONTE_UI }}>
       <header style={{ display: "flex", flexWrap: "wrap", gap: "16px 40px", alignItems: "flex-end", justifyContent: "space-between" }}>
         <div style={{ flex: "1 1 420px", minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-          <h1 style={{ margin: 0, fontWeight: 800, fontStretch: "68%", fontSize: "clamp(30px, 4.4vw, 46px)", lineHeight: 1.05 }}>Retorno ao FSA, filme a filme</h1>
+          <h1 style={{ margin: 0, fontWeight: 800, fontStretch: "68%", fontSize: "clamp(30px, 4.4vw, 46px)", lineHeight: 1.05 }}>Retorno ao FSA por obra</h1>
           <p style={{ margin: 0, maxWidth: 780, fontSize: 16, lineHeight: 1.5, color: S.mudo }}>
-            Quanto cada longa devolveu ao fundo de 2016 a 2025, segundo a ANCINE (LAI 01481.000708/2026-13), ao lado do FSA liberado e da bilheteria.
+            Valores devolvidos ao Fundo Setorial do Audiovisual por longa-metragem entre 2016 e 2025, informados pela ANCINE em resposta a pedido de
+            acesso à informação (LAI 01481.000708/2026-13), relacionados ao FSA liberado em cada obra e ao seu desempenho em salas. A página examina
+            se filmes de maior orçamento e maior público retornam, em proporção, mais ao fundo.
             {u && <> {nf(u.obras_com_retorno_informado)} obras com retorno informado; {nf(u.obras_no_teste)} entram na leitura principal.</>}
           </p>
         </div>

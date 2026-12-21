@@ -168,6 +168,12 @@ CREATE TABLE IF NOT EXISTS pedido_base (
     criado_em    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- tipo: 'pedido' (uma base que falta) ou 'oferta' (um pesquisador compartilha a sua base).
+ALTER TABLE pedido_base ADD COLUMN IF NOT EXISTS tipo TEXT NOT NULL DEFAULT 'pedido';
+DO $$ BEGIN
+    ALTER TABLE pedido_base ADD CONSTRAINT pedido_base_tipo CHECK (tipo IN ('pedido', 'oferta'));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
 -- apoio_pedido: cada apoio é um evento (append-only); a contagem é derivada.
 CREATE TABLE IF NOT EXISTS apoio_pedido (
     id         BIGSERIAL PRIMARY KEY,
@@ -182,10 +188,8 @@ CREATE TRIGGER apoio_imutavel
     FOR EACH ROW EXECUTE FUNCTION sonda_recusa_mutacao();
 
 -- Os elos que a mesa mostra como ausentes abrem a fila (ids estáveis).
+-- O retorno ao FSA por obra saiu da fila em 12/2026: chegou pela LAI 01481.000708/2026-13.
 INSERT INTO pedido_base (id, titulo, pergunta, entidade, chave, fonte, autor, estado) VALUES
- ('retorno', 'Retorno ao FSA por obra', 'Quanto cada obra devolveu ao FSA, e em que ano?',
-  'obra / contrato', 'nº do contrato ou CPB', 'Prestações de contas no BRDE; relatórios de retorno da ANCINE',
-  'equipe Sonda', 'em avaliação'),
  ('sala', 'Bilheteria e preço por sala', 'Quanto custa o ingresso e quantos espectadores cada sala recebe, por filme?',
   'sala × filme', 'registro da sala na ANCINE + CPB', 'SADIS/ANCINE (microdados de bilheteria por sala)',
   'equipe Sonda', 'recebido'),

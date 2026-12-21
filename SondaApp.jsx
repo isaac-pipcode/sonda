@@ -2,16 +2,19 @@ import React, { Component, useState, useEffect, useCallback, useRef } from "reac
 import { SondaAPI } from "./sonda_api_client";
 import { BuscaGlobal, CSS_MESA, Explorar, Gaveta, Pedidos } from "./SondaMesa.jsx";
 import { RetornoPorFilme } from "./SondaRetorno.jsx";
+import { Inicio } from "./SondaInicio.jsx";
+import { SeriesCruzadas } from "./SondaCruzar.jsx";
 
 /*
   SONDA — interface (Observatório de Dados e Políticas do Audiovisual, UFF)
   ========================================================================
   Áreas, nomeadas pelo que se faz nelas:
 
-   1. Explorar           — a mesa de recorte (tela inicial; ver SondaMesa.jsx) e o retorno
-                           ao FSA por filme (LAI; ver SondaRetorno.jsx)
-   2. Leituras prontas   — séries anuais, filme a filme, o fundo, território, o caminho à tela
-   3. Cruzar bases       — cruzamentos, encadeamento, histórico e chaves (dados de demonstração)
+   0. Início             — apresentação do Observatório (ver SondaInicio.jsx); o logo leva a ela
+   1. Explorar           — a mesa de recorte (ver SondaMesa.jsx)
+   2. Pesquisas          — investimento × público, retorno ao FSA por obra (SondaRetorno.jsx),
+                           desempenho das obras, receitas do FSA, território, do contrato à exibição
+   3. Cruzar bases       — séries anuais cruzadas (SondaCruzar.jsx) e chaves entre bases
    4. Bases              — as bases reunidas, com download e citação
    5. Pedidos de base    — a fila pública das bases que faltam
 
@@ -413,7 +416,7 @@ function Investimento() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24, fontFamily: FONTE_UI }}>
-      <TituloTela titulo="Quanto se investe e quanto se vê" sub="Seis séries anuais do audiovisual brasileiro, do FSA e do RIDAB. Passe o cursor sobre um ano para ler os valores.">
+      <TituloTela titulo="Investimento × público" sub="As séries abaixo foram compostas a partir dos contratos do Fundo Setorial do Audiovisual (FSA), dos dados de bilheteria da ANCINE e da base RIDAB, que reúne incentivo fiscal e exibição em salas. Cada gráfico mantém a sua unidade e a sua escala; ao sobrepor o cursor a um ano, são exibidos os valores de todas as séries naquele ano, o que permite comparar a evolução do fomento com a do mercado.">
         <SeletorMoeda moeda={moeda} aoMudar={setMoeda} />
       </TituloTela>
 
@@ -701,7 +704,7 @@ function PorFilme() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24, fontFamily: FONTE_UI }}>
-      <TituloTela titulo="Filme a filme" sub="Bilheteria, circulação em salas, FSA e incentivo fiscal de cada obra. Filtre, compare duas medidas no gráfico e baixe a tabela.">
+      <TituloTela titulo="Desempenho das obras" sub="Cada linha corresponde a uma obra brasileira lançada em sala de cinema, identificada pelo Certificado de Produto Brasileiro (CPB). Reúnem-se público e renda (ANCINE), recursos do FSA contratados e liberados, valores captados por incentivo fiscal e indicadores de circulação em salas. O gráfico confronta duas dessas medidas; a tabela pode ser filtrada e baixada.">
         {env && <button type="button" onClick={csv} style={BTN_LEVE}>Baixar CSV ({fmtNum(ordenadas.length, 0)} obras)</button>}
         {env && <CopiarCitacao texto={citacao} />}
       </TituloTela>
@@ -872,7 +875,7 @@ function Fundo() {
     <div style={{ display: "flex", flexDirection: "column", gap: 24, fontFamily: FONTE_UI }}>
       <TituloTela
         titulo={r ? <>O retorno das obras foi <span style={{ color: S.sinalTxt }}>{fmtNum(r.parte_obras_na_receita, 1)}%</span> das receitas do FSA entre {r.periodo.replace("–", " e ")}</> : "O que entra no fundo, o que sai e o que volta"}
-        sub="Receitas do Fundo Setorial do Audiovisual por fonte, ao lado do valor contratado em cada ano. R$ correntes.">
+        sub="Receitas anuais do Fundo Setorial do Audiovisual por fonte, extraídas dos Relatórios de Gestão, apresentadas ao lado do valor contratado em cada ano. A comparação dimensiona o peso do retorno das obras frente às receitas de natureza tributária, como a Condecine. Valores em R$ correntes.">
         {d && <button type="button" style={BTN_LEVE} onClick={csv}>Baixar CSV</button>}
         {d && <CopiarCitacao texto={citacao} />}
       </TituloTela>
@@ -1112,7 +1115,7 @@ function Territorio() {
     <div style={{ display: "flex", flexDirection: "column", gap: 28, fontFamily: FONTE_UI }}>
       <TituloTela
         titulo={conc ? <>{conc.ufs.join(" e ")} têm <span style={{ color: S.sinalTxt }}>{fmtNum(conc.parte_salas, 0)}%</span> das salas e <span style={{ color: S.sinalTxt }}>{fmtNum(conc.parte_fomento, 0)}%</span> do fomento</> : "Onde está o fomento e onde estão as salas"}
-        sub="Fomento do FSA de 2009 a 2024, pela UF da produtora, e salas de cinema por habitante. Clique numa UF para ver os números.">
+        sub="Distribuição do fomento do FSA entre as unidades da federação, de 2009 a 2024, segundo a UF da produtora proponente, comparada à oferta de salas de cinema por habitante. Selecione uma UF para consultar os seus valores.">
         <SeletorMoeda moeda={moeda} aoMudar={setMoeda} />
         <button type="button" style={BTN_LEVE} onClick={() => baixarCSV("sonda_territorio.csv",
           ["uf", "nome", "contratos", `fomento_${unidade}`, "parte_fomento_%", "salas", "parte_salas_%", "populacao", "salas_por_100mil", "fomento_por_habitante_R$", "verificar"],
@@ -1285,7 +1288,7 @@ function Ligacoes({ ir }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 28, fontFamily: FONTE_UI }}>
       <TituloTela
         titulo={seg ? <><span style={{ color: S.sinalTxt }}>{f0(seg.sem_obra.parte)}%</span> dos contratos do FSA ainda não têm obra identificada</> : "O que chega às telas"}
-        sub={d?.contratos ? `Do contrato à obra, e da obra à bilheteria: ${f0(d.contratos.total)} contratos do FSA, R$ ${fmtNum(d.contratos.valor_mi / 1000, 2)} bi em valores correntes.` : null}>
+        sub={d?.contratos ? `Percurso dos contratos do FSA até as salas de exibição: em que medida cada contrato se liga a uma obra identificada e cada obra a registros de bilheteria. Universo de ${f0(d.contratos.total)} contratos, R$ ${fmtNum(d.contratos.valor_mi / 1000, 2)} bi em valores correntes.` : null}>
         {d && <button type="button" style={BTN_LEVE} onClick={() => baixarCSV("sonda_contratos_sem_obra_por_ano.csv", ["ano", "contratos", "sem_obra", "parte_sem_obra_%"], porAno.map((a) => [a.ano, a.contratos, a.sem_obra, a.parte_sem_obra]))}>Baixar CSV</button>}
       </TituloTela>
 
@@ -1383,7 +1386,7 @@ function Chaves() {
   const parte = env?.dados?.salto_contrato_obra?.segmentos?.seguro?.parte;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24, fontFamily: FONTE_UI }}>
-      <TituloTela titulo="O que cruza com o quê" sub="Duas tabelas só se cruzam se tiverem um identificador em comum. ● tem · ± tem em parte · ○ não tem." />
+      <TituloTela titulo="Chaves entre bases" sub="Duas bases só podem ser cruzadas quando compartilham um identificador, como o CPB da obra, o CNPJ do agente ou o número do contrato. A matriz indica, para cada base, quais chaves ela contém: ● contém · ± contém em parte · ○ não contém." />
       <div style={{ overflowX: "auto" }}>
         <table style={{ borderCollapse: "collapse", width: "100%", minWidth: 860, fontSize: 15 }}>
           <caption style={{ position: "absolute", left: -9999 }}>Identificadores presentes em cada tabela</caption>
@@ -2102,39 +2105,38 @@ function Mono({ cor, children }) {
 }
 // Navegação: três áreas nomeadas pelo que se faz nelas; cada uma com as suas telas.
 const AREAS = [
-  { id: "explorar", rotulo: "Explorar", telas: [
-    { id: "mesa", rotulo: "Mesa de recorte", comp: Explorar },
-    { id: "retorno", rotulo: "Retorno ao FSA por filme", comp: RetornoPorFilme },
-  ] },
-  { id: "leituras", rotulo: "Leituras prontas", telas: [
-    { id: "investimento", rotulo: "Quanto se investe e se vê", comp: Investimento },
-    { id: "obras", rotulo: "Filme a filme", comp: PorFilme },
-    { id: "fundo", rotulo: "O fundo", comp: Fundo },
-    { id: "territorio", rotulo: "Onde", comp: Territorio },
-    { id: "telas", rotulo: "O que chega às telas", comp: Ligacoes },
+  { id: "inicio", rotulo: "Início", oculta: true, telas: [{ id: "sonda", rotulo: "Início", comp: Inicio }] },
+  { id: "explorar", rotulo: "Explorar", telas: [{ id: "mesa", rotulo: "Mesa de recorte", comp: Explorar }] },
+  { id: "pesquisas", rotulo: "Pesquisas", telas: [
+    { id: "investimento", rotulo: "Investimento × público", comp: Investimento },
+    { id: "retorno", rotulo: "Retorno ao FSA por obra", comp: RetornoPorFilme },
+    { id: "obras", rotulo: "Desempenho das obras", comp: PorFilme },
+    { id: "fundo", rotulo: "Receitas do FSA", comp: Fundo },
+    { id: "territorio", rotulo: "Distribuição territorial", comp: Territorio },
+    { id: "telas", rotulo: "Do contrato à exibição", comp: Ligacoes },
   ] },
   { id: "cruzar", rotulo: "Cruzar bases", telas: [
-    { id: "cruzamentos", rotulo: "Cruzamentos", comp: Cruzamentos },
-    { id: "encadear", rotulo: "Encadear", comp: Percurso },
-    { id: "historico", rotulo: "Histórico", comp: Trajetoria },
-    { id: "chaves", rotulo: "O que cruza com o quê", comp: Chaves },
+    { id: "series", rotulo: "Séries cruzadas", comp: SeriesCruzadas },
+    { id: "chaves", rotulo: "Chaves entre bases", comp: Chaves },
   ] },
   { id: "bases", rotulo: "Bases", telas: [{ id: "catalogo", rotulo: "Bases", comp: Catalogo }] },
   { id: "pedidos", rotulo: "Pedidos de base", telas: [{ id: "fila", rotulo: "Fila", comp: Pedidos }] },
 ];
 // endereços antigos (#/painel…) continuam valendo.
 const ALIAS = {
-  retorno: "explorar/retorno",
-  painel: "leituras/investimento", territorio: "leituras/territorio", ligacoes: "leituras/telas",
-  catalogo: "bases/catalogo", percurso: "cruzar/encadear", trajetoria: "cruzar/historico", cruzamentos: "cruzar/cruzamentos",
+  retorno: "pesquisas/retorno", "explorar/retorno": "pesquisas/retorno",
+  painel: "pesquisas/investimento", territorio: "pesquisas/territorio", ligacoes: "pesquisas/telas",
+  catalogo: "bases/catalogo", percurso: "cruzar/series", trajetoria: "cruzar/series", cruzamentos: "cruzar/series",
+  "cruzar/cruzamentos": "cruzar/series", "cruzar/encadear": "cruzar/series", "cruzar/historico": "cruzar/series",
 };
-const ROTA_PADRAO = "explorar/mesa";
+const ROTA_PADRAO = "inicio/sonda";
 
 // resolve "area", "area/tela" ou um endereço antigo; desconhecido cai na tela inicial.
 // A query (?r=…, ?pedido=…) não faz parte da rota: a tela a lê do hash.
 function resolverRota(bruto) {
   const semQuery = bruto.split("?")[0];
-  const r = ALIAS[semQuery] || semQuery.replace(/^indicadores(\/|$)/, "leituras$1");
+  const novo = semQuery.replace(/^(indicadores|leituras)(\/|$)/, "pesquisas$2");
+  const r = ALIAS[novo] || novo;
   const [a, tl] = r.split("/");
   const area = AREAS.find((x) => x.id === a);
   if (!area) return ROTA_PADRAO;
@@ -2177,9 +2179,9 @@ export default function SondaApp() {
 
       <header style={{ background: S.tinta }}>
         <div style={{ maxWidth: 1280, margin: "0 auto", padding: "0 clamp(16px, 4vw, 40px)", display: "flex", flexWrap: "wrap", alignItems: "stretch", gap: "0 40px", minHeight: 60 }}>
-          <div style={{ display: "flex", alignItems: "center" }}><Wordmark /></div>
+          <a href="#/inicio" onClick={(e) => { e.preventDefault(); ir("inicio"); }} aria-label="Sonda: página inicial" aria-current={aid === "inicio" ? "page" : undefined} style={{ display: "flex", alignItems: "center", textDecoration: "none" }}><Wordmark /></a>
           <nav aria-label="Principal" style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch" }}>
-            {AREAS.map((x) => (
+            {AREAS.filter((x) => !x.oculta).map((x) => (
               <button key={x.id} type="button" className="nav-btn" onClick={() => ir(x.id)} aria-current={aid === x.id ? "page" : undefined}
                 style={{ minHeight: 48, padding: "0 18px", border: "none", borderBottom: `4px solid ${aid === x.id ? S.sinal : "transparent"}`, background: "transparent", color: aid === x.id ? "#FFFFFF" : "#B9BEC6", fontFamily: "'Archivo Variable','Archivo',sans-serif", fontWeight: 600, fontSize: 16, cursor: "pointer" }}>
                 {x.rotulo}
@@ -2204,11 +2206,6 @@ export default function SondaApp() {
       )}
 
       <main style={{ maxWidth: 1280, margin: "0 auto", padding: "28px clamp(16px, 4vw, 40px) 64px" }}>
-        {aid === "cruzar" && tid !== "chaves" && (
-          <p role="note" style={{ margin: "0 0 24px", padding: "10px 14px", background: S.painel, borderLeft: `4px solid ${S.sinal}`, fontSize: 14.5, lineHeight: 1.45 }}>
-            <strong>Dados de demonstração.</strong> Esta área ainda opera sobre 6 agentes e 6 salas de exemplo, não sobre as bases completas.
-          </p>
-        )}
         <div className="view" key={`${rota}?${query}`}><LimiteDeErro><Atual ir={ir} /></LimiteDeErro></div>
       </main>
       <LimiteDeErro><Gaveta ir={ir} /></LimiteDeErro>

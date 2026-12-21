@@ -191,7 +191,15 @@ def test_pedido_novo_e_apoio_sem_vazar_contato(cli):
     from sonda.db import init_schema
     init_schema()
     fila = cli.get("/api/pedidos").json()["dados"]
-    assert {"retorno", "sala", "agentes-estado"} <= {p["id"] for p in fila}
+    ids = {p["id"] for p in fila}
+    assert {"sala", "agentes-estado"} <= ids
+    assert "retorno" not in ids                     # atendido pela LAI: sai da fila
+    assert all(p["tipo"] in ("pedido", "oferta") for p in fila)
+    oferta = cli.post("/api/pedidos", json={"tipo": "oferta", "pergunta": "Bilheteria por sala no Pará, 2015–2020",
+                                            "entidade": "sala", "autor": "Pesquisa", "contato": "UFPA, a@b.br"})
+    assert oferta.status_code == 201 and oferta.json()["dados"]["tipo"] == "oferta"
+    assert cli.post("/api/pedidos", json={"tipo": "outro", "pergunta": "xxxxxxxxxxxx", "entidade": "s", "autor": "a",
+                                          "contato": "abc"}).status_code == 422
     novo = cli.post("/api/pedidos", json={"pergunta": "Quanto cada sala de Rondônia recebeu do FSA?",
                                           "entidade": "sala", "autor": "Pesquisa", "contato": "UFF, x@y.br"})
     assert novo.status_code == 201

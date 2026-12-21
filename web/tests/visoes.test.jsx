@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, act, waitFor } from "@testing-library/react";
 import SondaApp from "../../SondaApp.jsx";
 
-const IDS = ["explorar/mesa", "explorar/retorno", "leituras/investimento", "leituras/obras", "leituras/fundo", "leituras/territorio", "leituras/telas", "cruzar/cruzamentos",
-  "cruzar/encadear", "cruzar/historico", "cruzar/chaves", "bases/catalogo", "pedidos/fila"];
+const IDS = ["inicio/sonda", "explorar/mesa", "pesquisas/investimento", "pesquisas/retorno", "pesquisas/obras", "pesquisas/fundo", "pesquisas/territorio",
+  "pesquisas/telas", "cruzar/series", "cruzar/chaves", "bases/catalogo", "pedidos/fila"];
 const envelope = (dados) => ({ ok: true, status: 200, json: async () => ({ dados, proveniencia: [], avisos: [], servido_em: "" }) });
 
 beforeEach(() => { window.scrollTo = () => {}; window.location.hash = ""; });
@@ -32,22 +32,23 @@ describe("rotas por hash", () => {
     vi.stubGlobal("fetch", vi.fn(async () => envelope([])));
     window.location.hash = "/inexistente";
     render(<SondaApp />);
-    expect(document.querySelector("nav [aria-current=page]").textContent).toBe("Explorar");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/audiovisual brasileiro/);
+    expect(document.querySelector("nav [aria-current=page]")).toBeNull();
   });
 
   it("endereços antigos continuam valendo", () => {
     vi.stubGlobal("fetch", vi.fn(async () => envelope([])));
-    window.location.hash = "/trajetoria";
+    window.location.hash = "/leituras/obras";
     render(<SondaApp />);
-    expect(document.querySelector("nav [aria-current=page]").textContent).toBe("Cruzar bases");
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Histórico/);
+    expect(document.querySelector("nav [aria-current=page]").textContent).toBe("Pesquisas");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Desempenho das obras/);
   });
 
   it("clicar na navegação grava o hash, e mudar o hash troca a visão", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => envelope([])));
     render(<SondaApp />);
     await act(async () => { screen.getByRole("button", { name: "Cruzar bases" }).click(); });
-    expect(window.location.hash).toBe("#/cruzar/cruzamentos");
+    expect(window.location.hash).toBe("#/cruzar/series");
     await act(async () => { window.location.hash = "/bases/catalogo"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
     expect(document.querySelector("nav [aria-current=page]").textContent).toBe("Bases");
   });
@@ -98,11 +99,11 @@ describe("mesa de recorte", () => {
     expect(window.location.hash).toBe("#/pedidos/fila?pedido=retorno");
   });
 
-  it("endereços antigos de indicadores vão para as leituras prontas", () => {
+  it("endereços antigos de indicadores vão para as pesquisas", () => {
     vi.stubGlobal("fetch", vi.fn(async () => envelope([])));
     window.location.hash = "/indicadores/fundo";
     render(<SondaApp />);
-    expect(document.querySelector("nav [aria-current=page]").textContent).toBe("Leituras prontas");
+    expect(document.querySelector("nav [aria-current=page]").textContent).toBe("Pesquisas");
   });
 });
 
@@ -126,9 +127,9 @@ const RETORNO = {
 describe("retorno ao FSA por filme", () => {
   it("responde à pergunta, busca e compara filmes, e guarda a seleção no endereço", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url) => envelope(String(url).includes("/api/retorno") ? RETORNO : null)));
-    window.location.hash = "/explorar/retorno";
+    window.location.hash = "/pesquisas/retorno";
     render(<SondaApp />);
-    expect(await screen.findByRole("heading", { level: 1, name: /Retorno ao FSA, filme a filme/ })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: /Retorno ao FSA por obra/ })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: /3,1 vezes/ })).toBeTruthy();
     const busca = screen.getByRole("searchbox", { name: /Buscar filme/ });
     await act(async () => { busca.focus(); });
@@ -136,7 +137,40 @@ describe("retorno ao FSA por filme", () => {
     fireEvent.change(busca, { target: { value: "grande" } });
     const resultados = screen.getByRole("list", { name: "Resultados da busca" });
     await act(async () => { resultados.querySelector("button").click(); });
-    expect(window.location.hash).toBe("#/explorar/retorno?c=B1");
+    expect(window.location.hash).toBe("#/pesquisas/retorno?c=B1");
     expect(screen.getByRole("table", { name: /Comparação/ }).textContent).toMatch(/caro, muito público/);
+  });
+});
+
+describe("início e logo", () => {
+  it("o logo leva à página inicial e o botão leva à mesa", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => envelope(null)));
+    window.location.hash = "/bases/catalogo";
+    render(<SondaApp />);
+    await act(async () => { screen.getByRole("link", { name: /página inicial/ }).click(); });
+    expect(window.location.hash).toBe("#/inicio/sonda");
+    await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    await act(async () => { screen.getByRole("button", { name: /Comece a explorar/ }).click(); });
+    expect(window.location.hash).toBe("#/explorar/mesa");
+  });
+});
+
+describe("séries cruzadas", () => {
+  it("mostra uma série por gráfico e a razão entre duas", async () => {
+    const dados = {
+      anos: [2019, 2020], razoes: [{ num: "retorno_obras", den: "receita_total", leitura: "Parte da receita." }], ressalvas: ["R."],
+      variaveis: [
+        { id: "receita_total", rotulo: "Receita bruta do FSA", unidade: "R$ mi", base: "Relatórios", ano: "ano da receita", nota: "", cobertura: [2019, 2020] },
+        { id: "retorno_obras", rotulo: "Retorno das obras (investimentos)", unidade: "R$ mi", base: "Relatórios", ano: "ano da receita", nota: "", cobertura: [2019, 2020] },
+      ],
+      linhas: [{ ano: 2019, receita_total: 1000, retorno_obras: 20 }, { ano: 2020, receita_total: 500, retorno_obras: null }],
+    };
+    vi.stubGlobal("fetch", vi.fn(async (url) => envelope(String(url).includes("/api/cruzar/series") ? dados : null)));
+    window.location.hash = "/cruzar/series";
+    render(<SondaApp />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Séries cruzadas" })).toBeTruthy();
+    expect(screen.getAllByText(/Receita bruta do FSA/).length).toBeGreaterThan(1);
+    const tabela = screen.getAllByRole("table").at(-1);
+    expect(tabela.textContent).toMatch(/2,0%/);
   });
 });

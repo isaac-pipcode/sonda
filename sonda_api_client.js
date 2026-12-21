@@ -52,6 +52,8 @@ export const SondaAPI = {
   busca: (q) => get(`/api/busca${qs({ q })}`),
   // retorno ao FSA por obra (LAI 01481.000708/2026-13) e a leitura da hipótese custo × público
   retorno: () => get("/api/retorno"),
+  // séries anuais de bases diferentes alinhadas pelo ano (receita do FSA, contratos, retorno, público)
+  cruzarSeries: () => get("/api/cruzar/series"),
   salvarRecorte: (receita) => post("/api/recortes", receita),
   recorteSalvo: (id) => get(`/api/recortes/${encodeURIComponent(id)}`),
   pedidos: () => get("/api/pedidos"),

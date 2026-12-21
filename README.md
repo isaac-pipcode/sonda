@@ -161,8 +161,17 @@ Toda a conta é feita na API (`sonda/mesa.py`); a tela só lê.
 
 Regras: vínculo contrato→obra só com confiança ≥ 0,95; nada se soma entre bases;
 ausência é nula, nunca zero. Recortes salvos e apoios são append-only no Postgres.
-As telas anteriores (Filme a filme, O fundo, Onde…) seguem em **Leituras prontas**;
-**Cruzar bases** continua sobre dados de demonstração.
+A página inicial (`#/inicio`, também pelo logo) apresenta o Observatório e leva à
+mesa. As análises prontas ficam em **Pesquisas** (investimento × público, retorno
+ao FSA por obra, desempenho das obras, receitas do FSA, distribuição territorial,
+do contrato à exibição). **Cruzar bases** mostra as séries anuais cruzadas
+(`GET /api/cruzar/series`, `sonda/cruzar.py`): receita bruta e retorno do FSA,
+contratos, retorno da LAI por ano de lançamento, público e renda das obras,
+alinhados pelo ano, com a razão entre duas séries. As telas de cruzamento sobre
+dados de demonstração saíram da navegação; os endereços antigos levam às séries.
+**Pedidos de base** aceita pedidos (`tipo=pedido`) e bases compartilhadas por
+pesquisadores (`tipo=oferta`); pedidos já atendidos, como o retorno por obra,
+saem da fila.
 
 ## Retorno ao FSA por obra (LAI)
 
@@ -190,7 +199,7 @@ público retorna, em proporção, mais ao FSA?" (`sonda/retorno.py`): quadrantes
 mediana de custo e de público, matriz de quartis, correlação de postos, leitura por
 ano de lançamento e três variantes (só vínculo confirmado; com investimento
 possivelmente incompleto; obras com FSA ausentes da planilha tratadas como zero).
-A tela **Explorar › Retorno ao FSA por filme** mostra essa leitura, a busca rápida,
+A tela **Pesquisas › Retorno ao FSA por obra** mostra essa leitura, a busca rápida,
 a comparação lado a lado de até seis filmes (o endereço guarda a seleção), a
 dispersão custo × taxa com o público no tamanho do ponto e a tabela com CSV.
 Na mesa, as obras ganham o filtro `retorno=com|sem`, o grupo `porte` e as medidas

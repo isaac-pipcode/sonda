@@ -687,7 +687,8 @@ const apoiados = () => { try { return JSON.parse(localStorage.getItem(CHAVE_APOI
 export function Pedidos() {
   const [lista, setLista] = useState(null);
   const [erro, setErro] = useState(null);
-  const [form, setForm] = useState({ pergunta: "", entidade: "", chave: "", fonte: "", autor: "", contato: "" });
+  const VAZIO = { tipo: "pedido", pergunta: "", entidade: "", chave: "", fonte: "", autor: "", contato: "" };
+  const [form, setForm] = useState(VAZIO);
   const [envio, setEnvio] = useState({});
   const [meus, setMeus] = useState(apoiados);
   const realce = paramHash("pedido");
@@ -712,25 +713,25 @@ export function Pedidos() {
     try {
       const novo = (await SondaAPI.pedir(form)).dados;
       setLista((L) => [novo, ...(L || [])]);
-      setForm({ pergunta: "", entidade: "", chave: "", fonte: "", autor: "", contato: "" });
-      setEnvio({ ok: "Pedido registrado na fila." });
+      setForm({ ...VAZIO, tipo: form.tipo });
+      setEnvio({ ok: form.tipo === "oferta" ? "Base registrada. A equipe da Sonda entrará em contato." : "Pedido registrado na fila." });
     } catch (e) { setEnvio({ erro: msgErro(e) }); }
   };
   const campo = (k) => ({ value: form[k], onChange: (e) => setForm({ ...form, [k]: e.target.value }) });
 
   return (
     <div className="sm">
-      <h1>Pedidos de base</h1>
-      <p className="sub">Quando nenhuma base fecha um elo, o pesquisador descreve a base que falta. A fila é pública: quem chega com a mesma necessidade apoia o pedido, e a equipe da Sonda ordena a ingestão pela demanda.</p>
+      <h1>Pedidos e compartilhamento de bases</h1>
+      <p className="sub">Este é o espaço em que pesquisadoras e pesquisadores solicitam bases de dados que ainda não estão na Sonda, e em que podem compartilhar as bases que já reuniram. Os pedidos formam uma fila pública: quem tem a mesma necessidade apoia o pedido, e a equipe da Sonda ordena a coleta, o tratamento e a publicação pela demanda. As bases compartilhadas passam pela mesma curadoria (documentação, chaves de ligação, ressalvas) antes de serem abertas a todos.</p>
       {erro && <p role="alert" className="erro">{erro}</p>}
       {!lista && !erro && <p role="status" className="sub">Lendo a fila…</p>}
       <div style={{ margin: "8px 0 32px" }}>
         {(lista || []).map((p) => (
           <div key={p.id} id={`pedido-${p.id}`} className={`cartao${realce === p.id ? " realce" : ""}`}>
             <div>
-              <h3>{p.titulo}</h3>
+              <h3>{p.tipo === "oferta" && <span className="st" style={{ marginRight: 8, color: "var(--sonar)" }}>base compartilhada</span>}{p.titulo}</h3>
               {p.pergunta !== p.titulo && <p style={{ margin: "2px 0 6px" }}>{p.pergunta}</p>}
-              <p className="meta" style={{ margin: 0 }}>Entidade: {p.entidade}{p.chave && <> · chave: <span className="mono">{p.chave}</span></>}{p.fonte ? ` · fonte sugerida: ${p.fonte}` : ""} · pedido por {p.autor}</p>
+              <p className="meta" style={{ margin: 0 }}>Entidade: {p.entidade}{p.chave && <> · chave: <span className="mono">{p.chave}</span></>}{p.fonte ? ` · fonte sugerida: ${p.fonte}` : ""} · {p.tipo === "oferta" ? "compartilhada por" : "pedido por"} {p.autor}</p>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-end" }}>
               <span className="st" style={{ color: COR_ESTADO[p.estado] }}>{p.estado}</span>
@@ -742,19 +743,23 @@ export function Pedidos() {
         ))}
       </div>
       <form className="form" onSubmit={enviar}>
-        <h3 style={{ margin: 0 }}>Novo pedido</h3>
-        <label className="campo">Pergunta de pesquisa<textarea required minLength={10} maxLength={2000} {...campo("pergunta")} /></label>
+        <h3 style={{ margin: 0 }}>{form.tipo === "oferta" ? "Compartilhar uma base" : "Pedir uma base"}</h3>
+        <div role="radiogroup" aria-label="O que você quer fazer" style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+          <label className="check"><input type="radio" name="tipo" checked={form.tipo === "pedido"} onChange={() => setForm({ ...form, tipo: "pedido" })} /> Pedir uma base que falta</label>
+          <label className="check"><input type="radio" name="tipo" checked={form.tipo === "oferta"} onChange={() => setForm({ ...form, tipo: "oferta" })} /> Compartilhar uma base que tenho</label>
+        </div>
+        <label className="campo">{form.tipo === "oferta" ? "O que a base contém e que perguntas ela permite responder" : "Pergunta de pesquisa"}<textarea required minLength={10} maxLength={2000} {...campo("pergunta")} /></label>
         <div className="par">
           <label className="campo">Entidade<input required placeholder="obra, sala, agente…" {...campo("entidade")} /></label>
           <label className="campo">Chave de ligação esperada<input placeholder="CPB, CNPJ…" {...campo("chave")} /></label>
         </div>
-        <label className="campo">Fonte sugerida (se souber)<input {...campo("fonte")} /></label>
+        <label className="campo">{form.tipo === "oferta" ? "Origem dos dados e formato (CSV, planilha, PDF…)" : "Fonte sugerida (se souber)"}<input {...campo("fonte")} /></label>
         <div className="par">
           <label className="campo">Nome (aparece na fila)<input required {...campo("autor")} /></label>
           <label className="campo">Instituição e e-mail (não aparece)<input required {...campo("contato")} /></label>
         </div>
         <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <button className="btn forte" type="submit" disabled={envio.ocupado}>{envio.ocupado ? "Registrando…" : "Registrar pedido"}</button>
+          <button className="btn forte" type="submit" disabled={envio.ocupado}>{envio.ocupado ? "Registrando…" : form.tipo === "oferta" ? "Oferecer a base" : "Registrar pedido"}</button>
           <span role="status" className={envio.erro ? "erro" : "ok"}>{envio.ok || (envio.erro && `Não foi possível registrar: ${envio.erro}`)}</span>
         </div>
       </form>
