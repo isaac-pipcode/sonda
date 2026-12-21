@@ -18,7 +18,7 @@ const alfa = (a, b) => String(a).localeCompare(String(b), "pt-BR", { sensitivity
 
 const USOS = [
   { destino: "explorar/mesa", titulo: "Explorar", texto: "Monte recortes sobre contratos do FSA, obras, agentes e municípios, veja quanto de cada recorte encontra correspondência nas demais bases e baixe o resultado com a citação da versão usada." },
-  { destino: "pesquisas/retorno", titulo: "Pesquisas", texto: "Análises prontas sobre investimento e público, desempenho das obras, receitas do fundo, distribuição territorial e retorno ao FSA por obra, cada uma com as suas ressalvas metodológicas." },
+  { destino: "analises/retorno", titulo: "Análises", texto: "Análises prontas sobre investimento e público, desempenho das obras, receitas do fundo, distribuição territorial e retorno ao FSA por obra, cada uma com as suas ressalvas metodológicas." },
   { destino: "cruzar/series", titulo: "Cruzar bases", texto: "Séries anuais de bases diferentes alinhadas pelo ano (receita bruta do FSA, retorno, contratos, público em salas) e a razão entre elas, ano a ano." },
   { destino: "pedidos/fila", titulo: "Pedidos e compartilhamento", texto: "Solicite bases que ainda não estão na Sonda ou compartilhe as que você já reuniu; a fila é pública e orienta o trabalho de curadoria." },
 ];

@@ -4,6 +4,7 @@ import { BuscaGlobal, CSS_MESA, Explorar, Gaveta, Pedidos } from "./SondaMesa.js
 import { RetornoPorFilme } from "./SondaRetorno.jsx";
 import { Inicio } from "./SondaInicio.jsx";
 import { SeriesCruzadas } from "./SondaCruzar.jsx";
+import { Sobre } from "./SondaSobre.jsx";
 
 /*
   SONDA — interface (Observatório de Dados e Políticas do Audiovisual, UFF)
@@ -12,11 +13,10 @@ import { SeriesCruzadas } from "./SondaCruzar.jsx";
 
    0. Início             — apresentação do Observatório (ver SondaInicio.jsx); o logo leva a ela
    1. Explorar           — a mesa de recorte (ver SondaMesa.jsx)
-   2. Pesquisas          — investimento × público, retorno ao FSA por obra (SondaRetorno.jsx),
+   2. Análises           — investimento × público, retorno ao FSA por obra (SondaRetorno.jsx),
                            desempenho das obras, receitas do FSA, território, do contrato à exibição
-   3. Cruzar bases       — séries anuais cruzadas (SondaCruzar.jsx) e chaves entre bases
-   4. Bases              — as bases reunidas, com download e citação
-   5. Pedidos de base    — a fila pública das bases que faltam
+   3. Base de Dados      — submenu: catálogo de bases, cruzar bases (SondaCruzar.jsx), pedidos de base
+   4. Sobre              — a agregadora, em linguagem técnica (SondaSobre.jsx)
 
   Regras de tela: gráfico antes de texto; ressalvas a um clique de cada número
   (nunca suprimidas); todo gráfico tem download. A API traz `proveniencia` em
@@ -446,7 +446,7 @@ function Investimento() {
         </div>
         <h2 style={{ margin: "8px 0 0", fontSize: 21, fontWeight: 700, borderTop: `1px solid ${S.linha}`, paddingTop: 20 }}>Cada série na sua unidade</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(460px, 100%), 1fr))", gap: 20 }}>
-          {series.map((s) => <CartaoSerie key={s.id} s={s} anos={anos} ano={ano} aoAno={setSobre} />)}
+          {[...series].sort((a, b) => alfa(a.titulo, b.titulo)).map((s) => <CartaoSerie key={s.id} s={s} anos={anos} ano={ano} aoAno={setSobre} />)}
         </div>
       </Estado>
     </div>
@@ -842,6 +842,8 @@ function Grade100({ parte, rotulo }) {
 function FontesOrdenadas({ totais, total }) {
   const max = Math.max(1, ...totais.map((f) => f.mi));
   return (
+    <>
+    <p style={{ margin: "0 0 6px", fontSize: 13.5, color: S.mudo }}>Fontes ordenadas pela receita acumulada no período, da maior para a menor.</p>
     <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 8 }}>
       {totais.map((f) => {
         const on = f.fonte === OBRAS;
@@ -854,6 +856,7 @@ function FontesOrdenadas({ totais, total }) {
         );
       })}
     </ul>
+    </>
   );
 }
 
@@ -2110,7 +2113,7 @@ function Mono({ cor, children }) {
 const AREAS = [
   { id: "inicio", rotulo: "Início", oculta: true, telas: [{ id: "sonda", rotulo: "Início", comp: Inicio }] },
   { id: "explorar", rotulo: "Explorar", telas: [{ id: "mesa", rotulo: "Mesa de recorte", comp: Explorar }] },
-  { id: "pesquisas", rotulo: "Pesquisas", padrao: "investimento", telas: [
+  { id: "analises", rotulo: "Análises", padrao: "investimento", telas: [
     { id: "investimento", rotulo: "Investimento × público", comp: Investimento },
     { id: "retorno", rotulo: "Retorno ao FSA por obra", comp: RetornoPorFilme },
     { id: "obras", rotulo: "Desempenho das obras", comp: PorFilme },
@@ -2118,17 +2121,26 @@ const AREAS = [
     { id: "territorio", rotulo: "Distribuição territorial", comp: Territorio },
     { id: "telas", rotulo: "Do contrato à exibição", comp: Ligacoes },
   ] },
-  { id: "cruzar", rotulo: "Cruzar bases", padrao: "series", telas: [
+  { id: "cruzar", rotulo: "Cruzar bases", grupo: "dados", padrao: "series", telas: [
     { id: "series", rotulo: "Séries cruzadas", comp: SeriesCruzadas },
     { id: "chaves", rotulo: "Chaves entre bases", comp: Chaves },
   ] },
-  { id: "bases", rotulo: "Bases", telas: [{ id: "catalogo", rotulo: "Bases", comp: Catalogo }] },
-  { id: "pedidos", rotulo: "Pedidos de base", telas: [{ id: "fila", rotulo: "Fila", comp: Pedidos }] },
+  { id: "bases", rotulo: "Catálogo de bases", grupo: "dados", telas: [{ id: "catalogo", rotulo: "Catálogo de bases", comp: Catalogo }] },
+  { id: "pedidos", rotulo: "Pedidos de base", grupo: "dados", telas: [{ id: "fila", rotulo: "Fila", comp: Pedidos }] },
+  { id: "sobre", rotulo: "Sobre", telas: [{ id: "agregadora", rotulo: "Sobre", comp: Sobre }] },
+];
+// menu principal, na ordem definida pela coordenação (não alfabética): Explorar, Análises,
+// Base de Dados (só abre o submenu; os itens dele seguem a ordem alfabética) e Sobre.
+const MENU = [
+  { id: "explorar" },
+  { id: "analises" },
+  { grupo: "dados", rotulo: "Base de Dados" },
+  { id: "sobre" },
 ];
 // endereços antigos (#/painel…) continuam valendo.
 const ALIAS = {
-  retorno: "pesquisas/retorno", "explorar/retorno": "pesquisas/retorno",
-  painel: "pesquisas/investimento", territorio: "pesquisas/territorio", ligacoes: "pesquisas/telas",
+  retorno: "analises/retorno", "explorar/retorno": "analises/retorno",
+  painel: "analises/investimento", territorio: "analises/territorio", ligacoes: "analises/telas",
   catalogo: "bases/catalogo", percurso: "cruzar/series", trajetoria: "cruzar/series", cruzamentos: "cruzar/series",
   "cruzar/cruzamentos": "cruzar/series", "cruzar/encadear": "cruzar/series", "cruzar/historico": "cruzar/series",
 };
@@ -2138,7 +2150,7 @@ const ROTA_PADRAO = "inicio/sonda";
 // A query (?r=…, ?pedido=…) não faz parte da rota: a tela a lê do hash.
 function resolverRota(bruto) {
   const semQuery = bruto.split("?")[0];
-  const novo = semQuery.replace(/^(indicadores|leituras)(\/|$)/, "pesquisas$2");
+  const novo = semQuery.replace(/^(indicadores|leituras|pesquisas)(\/|$)/, "analises$2");
   const r = ALIAS[novo] || novo;
   const [a, tl] = r.split("/");
   const area = AREAS.find((x) => x.id === a);
@@ -2147,6 +2159,44 @@ function resolverRota(bruto) {
   return `${area.id}/${tela.id}`;
 }
 const rotaDoHash = () => resolverRota((typeof window !== "undefined" ? window.location.hash : "").replace(/^#\/?/, ""));
+
+const estiloNav = (ativo) => ({ minHeight: 48, padding: "0 18px", border: "none", borderBottom: `4px solid ${ativo ? S.sinal : "transparent"}`, background: "transparent",
+  color: ativo ? "#FFFFFF" : "#B9BEC6", fontFamily: "'Archivo Variable','Archivo',sans-serif", fontWeight: 600, fontSize: 16, cursor: "pointer" });
+
+// item do menu que só abre um submenu (não navega); os itens do submenu navegam.
+function MenuGrupo({ rotulo, itens, aid, ir }) {
+  const [aberto, setAberto] = useState(false);
+  const ref = useRef(null);
+  const ativo = itens.some((x) => x.id === aid);
+  useEffect(() => {
+    if (!aberto) return undefined;
+    const fora = (e) => { if (ref.current && !ref.current.contains(e.target)) setAberto(false); };
+    const esc = (e) => { if (e.key === "Escape") setAberto(false); };
+    document.addEventListener("mousedown", fora);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", fora); document.removeEventListener("keydown", esc); };
+  }, [aberto]);
+  return (
+    <div ref={ref} style={{ position: "relative", display: "flex" }} onMouseLeave={() => setAberto(false)}>
+      <button type="button" className="nav-btn" aria-haspopup="true" aria-expanded={aberto} onClick={() => setAberto(!aberto)}
+        onMouseEnter={() => setAberto(true)} aria-current={ativo && !aberto ? "page" : undefined} style={estiloNav(ativo)}>
+        {rotulo} <span aria-hidden="true" style={{ fontSize: 12 }}>▾</span>
+      </button>
+      {aberto && (
+        <ul role="menu" aria-label={rotulo} style={{ position: "absolute", top: "100%", left: 0, zIndex: 20, margin: 0, padding: "6px 0", listStyle: "none", minWidth: 230, background: S.tinta, boxShadow: "0 8px 24px rgba(0,0,0,.25)" }}>
+          {itens.map((x) => (
+            <li key={x.id} role="none">
+              <button type="button" role="menuitem" aria-current={aid === x.id ? "page" : undefined} onClick={() => { setAberto(false); ir(x.id); }}
+                style={{ width: "100%", textAlign: "left", minHeight: 44, padding: "0 18px", border: "none", borderLeft: `4px solid ${aid === x.id ? S.sinal : "transparent"}`, background: "transparent", color: aid === x.id ? "#FFFFFF" : "#D5D9DF", fontFamily: "'Archivo Variable','Archivo',sans-serif", fontWeight: 600, fontSize: 15.5, cursor: "pointer" }}>
+                {x.rotulo}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 export default function SondaApp() {
   // a tela ativa vive no hash da URL (#/cruzar/historico): link compartilhável e botão voltar funcional.
@@ -2184,12 +2234,15 @@ export default function SondaApp() {
         <div style={{ maxWidth: 1280, margin: "0 auto", padding: "0 clamp(16px, 4vw, 40px)", display: "flex", flexWrap: "wrap", alignItems: "stretch", gap: "0 40px", minHeight: 60 }}>
           <a href="#/inicio" onClick={(e) => { e.preventDefault(); ir("inicio"); }} aria-label="Sonda: página inicial" aria-current={aid === "inicio" ? "page" : undefined} style={{ display: "flex", alignItems: "center", textDecoration: "none" }}><Wordmark /></a>
           <nav aria-label="Principal" style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch" }}>
-            {AREAS.filter((x) => !x.oculta).sort(porRotulo).map((x) => (
-              <button key={x.id} type="button" className="nav-btn" onClick={() => ir(x.id)} aria-current={aid === x.id ? "page" : undefined}
-                style={{ minHeight: 48, padding: "0 18px", border: "none", borderBottom: `4px solid ${aid === x.id ? S.sinal : "transparent"}`, background: "transparent", color: aid === x.id ? "#FFFFFF" : "#B9BEC6", fontFamily: "'Archivo Variable','Archivo',sans-serif", fontWeight: 600, fontSize: 16, cursor: "pointer" }}>
-                {x.rotulo}
-              </button>
-            ))}
+            {MENU.map((m) => {
+              if (m.grupo) return <MenuGrupo key={m.grupo} rotulo={m.rotulo} itens={AREAS.filter((x) => x.grupo === m.grupo).sort(porRotulo)} aid={aid} ir={ir} />;
+              const x = AREAS.find((a) => a.id === m.id);
+              return (
+                <button key={x.id} type="button" className="nav-btn" onClick={() => ir(x.id)} aria-current={aid === x.id ? "page" : undefined} style={estiloNav(aid === x.id)}>
+                  {x.rotulo}
+                </button>
+              );
+            })}
           </nav>
           <BuscaGlobal />
         </div>

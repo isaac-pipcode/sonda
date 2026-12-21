@@ -3,7 +3,7 @@ import { SondaAPI } from "./sonda_api_client";
 import { abrirFicha } from "./SondaMesa.jsx";
 
 /*
-  SONDA — Retorno ao FSA por obra (Pesquisas › Retorno ao FSA por obra)
+  SONDA — Retorno ao FSA por obra (Análises › Retorno ao FSA por obra)
   =================================================================
   Fonte: resposta da ANCINE ao pedido de LAI 01481.000708/2026-13 (retorno de
   2016 a 2025 por contrato de investimento), ligada à obra pelo CPB e cruzada com
@@ -69,7 +69,7 @@ const QUADRANTES = [
   ["caro_e_pequeno_publico", "Caro, pouco público"],
 ];
 
-// seleção da comparação no hash (#/pesquisas/retorno?c=CPB1,CPB2): link compartilhável
+// seleção da comparação no hash (#/analises/retorno?c=CPB1,CPB2): link compartilhável
 function lerSelecao() {
   const h = typeof window !== "undefined" ? window.location.hash : "";
   const i = h.indexOf("?");
@@ -77,7 +77,7 @@ function lerSelecao() {
   return c ? c.split(",").filter(Boolean).slice(0, MAX_COMPARAR) : [];
 }
 function gravarSelecao(cpbs) {
-  const base = window.location.hash.split("?")[0] || "#/pesquisas/retorno";
+  const base = window.location.hash.split("?")[0] || "#/analises/retorno";
   const q = cpbs.length ? `?c=${cpbs.join(",")}` : "";
   // replaceState não dispara hashchange: a tela não é remontada a cada clique
   window.history?.replaceState?.(null, "", `${base}${q}`);

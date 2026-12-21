@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, act, waitFor } from "@testing-library/react";
 import SondaApp from "../../SondaApp.jsx";
 
-const IDS = ["inicio/sonda", "explorar/mesa", "pesquisas/investimento", "pesquisas/retorno", "pesquisas/obras", "pesquisas/fundo", "pesquisas/territorio",
-  "pesquisas/telas", "cruzar/series", "cruzar/chaves", "bases/catalogo", "pedidos/fila"];
+const IDS = ["inicio/sonda", "explorar/mesa", "analises/investimento", "analises/retorno", "analises/obras", "analises/fundo", "analises/territorio",
+  "analises/telas", "cruzar/series", "cruzar/chaves", "bases/catalogo", "pedidos/fila", "sobre/agregadora"];
 const envelope = (dados) => ({ ok: true, status: 200, json: async () => ({ dados, proveniencia: [], avisos: [], servido_em: "" }) });
 
 beforeEach(() => { window.scrollTo = () => {}; window.location.hash = ""; });
@@ -38,19 +38,24 @@ describe("rotas por hash", () => {
 
   it("endereços antigos continuam valendo", () => {
     vi.stubGlobal("fetch", vi.fn(async () => envelope([])));
-    window.location.hash = "/leituras/obras";
+    window.location.hash = "/pesquisas/obras";
     render(<SondaApp />);
-    expect(document.querySelector("nav [aria-current=page]").textContent).toBe("Pesquisas");
+    expect(document.querySelector("nav [aria-current=page]").textContent).toBe("Análises");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Desempenho das obras/);
   });
 
   it("clicar na navegação grava o hash, e mudar o hash troca a visão", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => envelope([])));
     render(<SondaApp />);
-    await act(async () => { screen.getByRole("button", { name: "Cruzar bases" }).click(); });
+    const grupo = screen.getByRole("button", { name: /Base de Dados/ });
+    await act(async () => { grupo.click(); });
+    expect(window.location.hash).not.toMatch(/dados/);             // o grupo só abre o submenu
+    const itens = screen.getAllByRole("menuitem").map((b) => b.textContent);
+    expect(itens).toEqual(["Catálogo de bases", "Cruzar bases", "Pedidos de base"]);
+    await act(async () => { screen.getByRole("menuitem", { name: "Cruzar bases" }).click(); });
     expect(window.location.hash).toBe("#/cruzar/series");
     await act(async () => { window.location.hash = "/bases/catalogo"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    expect(document.querySelector("nav [aria-current=page]").textContent).toBe("Bases");
+    expect(screen.getByRole("button", { name: /Base de Dados/ }).getAttribute("aria-current")).toBe("page");
   });
 });
 
@@ -103,7 +108,7 @@ describe("mesa de recorte", () => {
     vi.stubGlobal("fetch", vi.fn(async () => envelope([])));
     window.location.hash = "/indicadores/fundo";
     render(<SondaApp />);
-    expect(document.querySelector("nav [aria-current=page]").textContent).toBe("Pesquisas");
+    expect(document.querySelector("nav [aria-current=page]").textContent).toBe("Análises");
   });
 });
 
@@ -127,7 +132,7 @@ const RETORNO = {
 describe("retorno ao FSA por filme", () => {
   it("responde à pergunta, busca e compara filmes, e guarda a seleção no endereço", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url) => envelope(String(url).includes("/api/retorno") ? RETORNO : null)));
-    window.location.hash = "/pesquisas/retorno";
+    window.location.hash = "/analises/retorno";
     render(<SondaApp />);
     expect(await screen.findByRole("heading", { level: 1, name: /Retorno ao FSA por obra/ })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: /3,1 vezes/ })).toBeTruthy();
@@ -137,7 +142,7 @@ describe("retorno ao FSA por filme", () => {
     fireEvent.change(busca, { target: { value: "grande" } });
     const resultados = screen.getByRole("list", { name: "Resultados da busca" });
     await act(async () => { resultados.querySelector("button").click(); });
-    expect(window.location.hash).toBe("#/pesquisas/retorno?c=B1");
+    expect(window.location.hash).toBe("#/analises/retorno?c=B1");
     expect(screen.getByRole("table", { name: /Comparação/ }).textContent).toMatch(/caro, muito público/);
   });
 });
@@ -172,5 +177,23 @@ describe("séries cruzadas", () => {
     expect(screen.getAllByText(/Receita bruta do FSA/).length).toBeGreaterThan(1);
     const tabela = screen.getAllByRole("table").at(-1);
     expect(tabela.textContent).toMatch(/2,0%/);
+  });
+});
+
+describe("menu principal", () => {
+  it("segue a ordem Explorar, Análises, Base de Dados, Sobre", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => envelope(null)));
+    render(<SondaApp />);
+    const nav = document.querySelector("nav[aria-label=Principal]");
+    expect([...nav.querySelectorAll(":scope > button, :scope > div > button")].map((b) => b.textContent.replace("▾", "").trim()))
+      .toEqual(["Explorar", "Análises", "Base de Dados", "Sobre"]);
+  });
+
+  it("a página Sobre nomeia quem desenvolve a agregadora", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => envelope(null)));
+    window.location.hash = "/sobre";
+    render(<SondaApp />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sobre a agregadora");
+    expect(document.body.textContent).toMatch(/Isaac Pipano e Lia Bahia/);
   });
 });

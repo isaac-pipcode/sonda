@@ -162,7 +162,9 @@ Toda a conta é feita na API (`sonda/mesa.py`); a tela só lê.
 Regras: vínculo contrato→obra só com confiança ≥ 0,95; nada se soma entre bases;
 ausência é nula, nunca zero. Recortes salvos e apoios são append-only no Postgres.
 A página inicial (`#/inicio`, também pelo logo) apresenta o Observatório e leva à
-mesa. As análises prontas ficam em **Pesquisas** (investimento × público, retorno
+mesa. O menu segue a ordem Explorar, Análises, Base de Dados (submenu com
+Catálogo de bases, Cruzar bases e Pedidos de base) e Sobre (`#/sobre/agregadora`,
+página técnica da agregadora). As análises prontas ficam em **Análises** (investimento × público, retorno
 ao FSA por obra, desempenho das obras, receitas do FSA, distribuição territorial,
 do contrato à exibição). **Cruzar bases** mostra as séries anuais cruzadas
 (`GET /api/cruzar/series`, `sonda/cruzar.py`): receita bruta e retorno do FSA,
@@ -199,7 +201,7 @@ público retorna, em proporção, mais ao FSA?" (`sonda/retorno.py`): quadrantes
 mediana de custo e de público, matriz de quartis, correlação de postos, leitura por
 ano de lançamento e três variantes (só vínculo confirmado; com investimento
 possivelmente incompleto; obras com FSA ausentes da planilha tratadas como zero).
-A tela **Pesquisas › Retorno ao FSA por obra** mostra essa leitura, a busca rápida,
+A tela **Análises › Retorno ao FSA por obra** mostra essa leitura, a busca rápida,
 a comparação lado a lado de até seis filmes (o endereço guarda a seleção), a
 dispersão custo × taxa com o público no tamanho do ponto e a tabela com CSV.
 Na mesa, as obras ganham o filtro `retorno=com|sem`, o grupo `porte` e as medidas
