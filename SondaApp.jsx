@@ -73,6 +73,9 @@ function Estado({ carregando, erro, vazio, vazioMsg = "Nenhum dado para exibir."
 }
 
 const mensagem = (e) => String(e?.message || e);
+// regra da Sonda: listas, menus e seletores em ordem alfabética (rankings dizem o critério)
+const alfa = (a, b) => String(a).localeCompare(String(b), "pt-BR", { sensitivity: "base", numeric: true });
+const porRotulo = (a, b) => alfa(a.rotulo, b.rotulo);
 
 // falha de uma ação do usuário (executar, bifurcar…): visível e anunciada, nunca silenciosa.
 function Falha({ erro }) {
@@ -179,7 +182,7 @@ function Notas({ itens, rotulo = "Ressalvas" }) {
     <details style={{ fontSize: 14.5, lineHeight: 1.5 }}>
       <summary style={{ cursor: "pointer", minHeight: 44, display: "inline-flex", alignItems: "center", color: S.sonar, fontWeight: 600 }}>{rotulo} ({lista.length})</summary>
       <ul style={{ margin: "4px 0 8px", paddingLeft: 20, display: "flex", flexDirection: "column", gap: 6 }}>
-        {lista.map((r, i) => <li key={i}>{r}</li>)}
+        {[...lista].sort(alfa).map((r, i) => <li key={i}>{r}</li>)}
       </ul>
     </details>
   );
@@ -739,10 +742,10 @@ function PorFilme() {
           <div style={{ flex: "2 1 520px", minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "10px 16px", alignItems: "flex-end" }}>
               <label style={rotulo}>Eixo horizontal
-                <select value={x} onChange={(e) => setX(e.target.value)} style={campo}>{MEDIDAS.map((m) => <option key={m.id} value={m.id}>{m.rotulo}</option>)}</select>
+                <select value={x} onChange={(e) => setX(e.target.value)} style={campo}>{[...MEDIDAS].sort(porRotulo).map((m) => <option key={m.id} value={m.id}>{m.rotulo}</option>)}</select>
               </label>
               <label style={rotulo}>Eixo vertical
-                <select value={y} onChange={(e) => setY(e.target.value)} style={campo}>{MEDIDAS.map((m) => <option key={m.id} value={m.id}>{m.rotulo}</option>)}</select>
+                <select value={y} onChange={(e) => setY(e.target.value)} style={campo}>{[...MEDIDAS].sort(porRotulo).map((m) => <option key={m.id} value={m.id}>{m.rotulo}</option>)}</select>
               </label>
               <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, fontSize: 14.5 }}>
                 <input type="checkbox" checked={log} onChange={(e) => setLog(e.target.checked)} style={{ width: 20, height: 20 }} /> Escala logarítmica
@@ -2107,7 +2110,7 @@ function Mono({ cor, children }) {
 const AREAS = [
   { id: "inicio", rotulo: "Início", oculta: true, telas: [{ id: "sonda", rotulo: "Início", comp: Inicio }] },
   { id: "explorar", rotulo: "Explorar", telas: [{ id: "mesa", rotulo: "Mesa de recorte", comp: Explorar }] },
-  { id: "pesquisas", rotulo: "Pesquisas", telas: [
+  { id: "pesquisas", rotulo: "Pesquisas", padrao: "investimento", telas: [
     { id: "investimento", rotulo: "Investimento × público", comp: Investimento },
     { id: "retorno", rotulo: "Retorno ao FSA por obra", comp: RetornoPorFilme },
     { id: "obras", rotulo: "Desempenho das obras", comp: PorFilme },
@@ -2115,7 +2118,7 @@ const AREAS = [
     { id: "territorio", rotulo: "Distribuição territorial", comp: Territorio },
     { id: "telas", rotulo: "Do contrato à exibição", comp: Ligacoes },
   ] },
-  { id: "cruzar", rotulo: "Cruzar bases", telas: [
+  { id: "cruzar", rotulo: "Cruzar bases", padrao: "series", telas: [
     { id: "series", rotulo: "Séries cruzadas", comp: SeriesCruzadas },
     { id: "chaves", rotulo: "Chaves entre bases", comp: Chaves },
   ] },
@@ -2140,7 +2143,7 @@ function resolverRota(bruto) {
   const [a, tl] = r.split("/");
   const area = AREAS.find((x) => x.id === a);
   if (!area) return ROTA_PADRAO;
-  const tela = area.telas.find((x) => x.id === tl) || area.telas[0];
+  const tela = area.telas.find((x) => x.id === tl) || area.telas.find((x) => x.id === area.padrao) || area.telas[0];
   return `${area.id}/${tela.id}`;
 }
 const rotaDoHash = () => resolverRota((typeof window !== "undefined" ? window.location.hash : "").replace(/^#\/?/, ""));
@@ -2181,7 +2184,7 @@ export default function SondaApp() {
         <div style={{ maxWidth: 1280, margin: "0 auto", padding: "0 clamp(16px, 4vw, 40px)", display: "flex", flexWrap: "wrap", alignItems: "stretch", gap: "0 40px", minHeight: 60 }}>
           <a href="#/inicio" onClick={(e) => { e.preventDefault(); ir("inicio"); }} aria-label="Sonda: página inicial" aria-current={aid === "inicio" ? "page" : undefined} style={{ display: "flex", alignItems: "center", textDecoration: "none" }}><Wordmark /></a>
           <nav aria-label="Principal" style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch" }}>
-            {AREAS.filter((x) => !x.oculta).map((x) => (
+            {AREAS.filter((x) => !x.oculta).sort(porRotulo).map((x) => (
               <button key={x.id} type="button" className="nav-btn" onClick={() => ir(x.id)} aria-current={aid === x.id ? "page" : undefined}
                 style={{ minHeight: 48, padding: "0 18px", border: "none", borderBottom: `4px solid ${aid === x.id ? S.sinal : "transparent"}`, background: "transparent", color: aid === x.id ? "#FFFFFF" : "#B9BEC6", fontFamily: "'Archivo Variable','Archivo',sans-serif", fontWeight: 600, fontSize: 16, cursor: "pointer" }}>
                 {x.rotulo}
@@ -2195,7 +2198,7 @@ export default function SondaApp() {
       {area.telas.length > 1 && (
         <nav aria-label={area.rotulo} style={{ borderBottom: `1px solid ${S.linha}` }}>
           <div style={{ maxWidth: 1280, margin: "0 auto", padding: "0 clamp(16px, 4vw, 40px)", display: "flex", flexWrap: "wrap" }}>
-            {area.telas.map((x) => (
+            {[...area.telas].sort(porRotulo).map((x) => (
               <button key={x.id} type="button" className="sub-btn" onClick={() => ir(`${area.id}/${x.id}`)} aria-current={tid === x.id ? "page" : undefined}
                 style={{ minHeight: 48, padding: "0 16px 0 0", marginRight: 16, border: "none", borderBottom: `3px solid ${tid === x.id ? S.tinta : "transparent"}`, background: "transparent", color: tid === x.id ? S.tinta : S.mudo, fontFamily: "'Archivo Variable','Archivo',sans-serif", fontWeight: tid === x.id ? 700 : 500, fontSize: 15.5, cursor: "pointer" }}>
                 {x.rotulo}

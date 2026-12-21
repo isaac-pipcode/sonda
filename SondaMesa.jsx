@@ -30,6 +30,8 @@ const mi = (v) => {
 };
 const fmtCifra = (c) => (c.formato === "reais" ? mi(c.valor) : c.formato === "pct" ? `${nf(c.valor, 1)}%` : nf(c.valor));
 const msgErro = (e) => String(e?.message || e);
+// regra da Sonda: listas, menus e seletores em ordem alfabética (rankings dizem o critério)
+const alfa = (a, b) => String(a).localeCompare(String(b), "pt-BR", { sensitivity: "base", numeric: true });
 
 // colunas: como formatar cada uma na tabela (as demais saem como texto)
 const FMT_COL = {
@@ -191,7 +193,7 @@ function Campo({ k, f, set, meta }) {
     <label className="campo">{rot}
       <select value={v} onChange={(e) => set(id, e.target.value)}>
         <option value="">{todas}</option>
-        {ops.map(([val, txt]) => <option key={val} value={val}>{txt}</option>)}
+        {[...ops].sort((a, b) => alfa(a[1], b[1])).map(([val, txt]) => <option key={val} value={val}>{txt}</option>)}
       </select>
     </label>
   );
@@ -297,7 +299,7 @@ function Grafico({ g }) {
   const mx = Math.max(...g.barras.map((b) => b.valor || 0)) || 1;
   return (
     <>
-      <p className="sub" style={{ marginTop: 4 }}>{g.rotulo} por {ROT_GRUPO[g.grupo] || g.grupo}{g.cortado ? " · os 30 maiores grupos" : ""}. Os números saem do mesmo recorte da tabela.</p>
+      <p className="sub" style={{ marginTop: 4 }}>{g.rotulo} por {ROT_GRUPO[g.grupo] || g.grupo}{g.cortado ? " · os 30 maiores grupos" : ""}. Ordem: {g.ordem === "cronológica" || g.grupo === "ano" ? "cronológica" : `por ${g.rotulo.toLowerCase()}, do maior para o menor`}. Os números saem do mesmo recorte da tabela.</p>
       <div className="grafico" role="img" aria-label={`${g.rotulo} por ${ROT_GRUPO[g.grupo] || g.grupo}: ${g.barras.slice(0, 5).map((b) => `${b.grupo} ${fmtMedida(g.medida, b.valor)}`).join("; ")}`}>
         {g.barras.map((b) => (
           <div key={String(b.grupo)} className="gl">
@@ -438,7 +440,7 @@ export function Explorar({ ir }) {
     <div className="sm">
       <div className="partidas" role="group" aria-label="Recortes de partida">
         <span>Comece por</span>
-        {Object.entries(PARTIDAS).map(([k, p]) => (
+        {Object.entries(PARTIDAS).sort((a, b) => alfa(a[1].rot, b[1].rot)).map(([k, p]) => (
           <button key={k} type="button" className="chip" aria-pressed={st.partida === k} onClick={() => mudar(estadoDaPartida(k))}>{p.rot}</button>
         ))}
       </div>
@@ -490,12 +492,12 @@ export function Explorar({ ir }) {
                   <>
                     <label className="campo">Agrupar por
                       <select value={res.grafico.grupo} onChange={(e) => mudar({ ...st, grupo: e.target.value })}>
-                        {res.grafico.grupos.map((g) => <option key={g} value={g}>{ROT_GRUPO[g] || g}</option>)}
+                        {[...res.grafico.grupos].sort((a, b) => alfa(ROT_GRUPO[a] || a, ROT_GRUPO[b] || b)).map((g) => <option key={g} value={g}>{ROT_GRUPO[g] || g}</option>)}
                       </select>
                     </label>
                     <label className="campo">Medida
                       <select value={res.grafico.medida} onChange={(e) => mudar({ ...st, medida: e.target.value })}>
-                        {Object.entries(res.grafico.medidas).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                        {Object.entries(res.grafico.medidas).sort((a, b) => alfa(a[1], b[1])).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                       </select>
                     </label>
                   </>
@@ -514,7 +516,7 @@ export function Explorar({ ir }) {
                 : <Grafico g={res.grafico} />}
               <details className="ress">
                 <summary>Ressalvas deste recorte ({res.ressalvas.length})</summary>
-                <ul>{res.ressalvas.map((t) => <li key={t}>{t}</li>)}</ul>
+                <ul>{[...res.ressalvas].sort(alfa).map((t) => <li key={t}>{t}</li>)}</ul>
                 <p className="meta">Base de pesquisa FSA, versão <span className="mono">sha256 {(res.versao_base || "").slice(0, 16)}</span>.</p>
               </details>
               {salvar && <SalvarRecorte r={res} params={params} aoFechar={() => setSalvar(false)} />}
@@ -725,6 +727,7 @@ export function Pedidos() {
       <p className="sub">Este é o espaço em que pesquisadoras e pesquisadores solicitam bases de dados que ainda não estão na Sonda, e em que podem compartilhar as bases que já reuniram. Os pedidos formam uma fila pública: quem tem a mesma necessidade apoia o pedido, e a equipe da Sonda ordena a coleta, o tratamento e a publicação pela demanda. As bases compartilhadas passam pela mesma curadoria (documentação, chaves de ligação, ressalvas) antes de serem abertas a todos.</p>
       {erro && <p role="alert" className="erro">{erro}</p>}
       {!lista && !erro && <p role="status" className="sub">Lendo a fila…</p>}
+      {lista && lista.length > 0 && <p className="meta" style={{ margin: "4px 0 0" }}>Ordem da fila: número de apoios, do maior para o menor; em caso de empate, o pedido mais antigo primeiro.</p>}
       <div style={{ margin: "8px 0 32px" }}>
         {(lista || []).map((p) => (
           <div key={p.id} id={`pedido-${p.id}`} className={`cartao${realce === p.id ? " realce" : ""}`}>
@@ -745,8 +748,8 @@ export function Pedidos() {
       <form className="form" onSubmit={enviar}>
         <h3 style={{ margin: 0 }}>{form.tipo === "oferta" ? "Compartilhar uma base" : "Pedir uma base"}</h3>
         <div role="radiogroup" aria-label="O que você quer fazer" style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-          <label className="check"><input type="radio" name="tipo" checked={form.tipo === "pedido"} onChange={() => setForm({ ...form, tipo: "pedido" })} /> Pedir uma base que falta</label>
           <label className="check"><input type="radio" name="tipo" checked={form.tipo === "oferta"} onChange={() => setForm({ ...form, tipo: "oferta" })} /> Compartilhar uma base que tenho</label>
+          <label className="check"><input type="radio" name="tipo" checked={form.tipo === "pedido"} onChange={() => setForm({ ...form, tipo: "pedido" })} /> Pedir uma base que falta</label>
         </div>
         <label className="campo">{form.tipo === "oferta" ? "O que a base contém e que perguntas ela permite responder" : "Pergunta de pesquisa"}<textarea required minLength={10} maxLength={2000} {...campo("pergunta")} /></label>
         <div className="par">

@@ -20,6 +20,8 @@ const FONTE_NUM = "'IBM Plex Mono',monospace";
 const MAX_SEL = 4;
 const PADRAO = ["receita_total", "retorno_obras", "fsa_liberado", "publico_fsa"];
 const nf = (v, d = 0) => (v == null || Number.isNaN(Number(v)) ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d }));
+// regra da Sonda: listas, menus e seletores em ordem alfabética
+const alfa = (a, b) => String(a).localeCompare(String(b), "pt-BR", { sensitivity: "base" });
 const casas = (u) => (u === "contratos" || u === "obras" ? 0 : 1);
 const fmtU = (v, u) => (v == null ? "—" : u === "R$ mi" ? `R$ ${nf(v, v < 10 ? 2 : 1)} mi` : u === "milhões" ? `${nf(v, 2)} mi` : nf(v, casas(u)));
 const btn = { minHeight: 44, padding: "0 14px", border: `1px solid ${S.tinta}`, background: S.papel, color: S.tinta, fontFamily: FONTE_UI, fontWeight: 600, fontSize: 14.5, cursor: "pointer" };
@@ -126,10 +128,10 @@ export function SeriesCruzadas() {
         <>
           <fieldset style={{ border: `1px solid ${S.linha}`, padding: "12px 16px", margin: 0, display: "flex", flexWrap: "wrap", gap: "12px 32px" }}>
             <legend style={{ fontWeight: 700, padding: "0 6px" }}>Séries exibidas (até {MAX_SEL})</legend>
-            {Object.entries(grupos).map(([base, vs]) => (
+            {Object.entries(grupos).sort((a, b) => alfa(a[0], b[0])).map(([base, vs]) => (
               <div key={base} style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 220 }}>
                 <span style={{ fontSize: 13, color: S.mudo }}>{base}</span>
-                {vs.map((v) => (
+                {[...vs].sort((a, b) => alfa(a.rotulo, b.rotulo)).map((v) => (
                   <label key={v.id} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 36, fontSize: 14.5 }}>
                     <input type="checkbox" checked={sel.includes(v.id)} disabled={!sel.includes(v.id) && sel.length >= MAX_SEL} onChange={() => alternar(v.id)} style={{ width: 18, height: 18 }} />
                     {v.rotulo}
@@ -155,7 +157,7 @@ export function SeriesCruzadas() {
           <section aria-labelledby="h-razao" style={{ display: "flex", flexDirection: "column", gap: 12, borderTop: `1px solid ${S.linha}`, paddingTop: 20 }}>
             <h2 id="h-razao" style={{ margin: 0, fontSize: 21, fontWeight: 700 }}>Razão entre duas séries</h2>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {(d.razoes || []).map((r) => (
+              {[...(d.razoes || [])].sort((a, b) => alfa(`${porId[a.num]?.rotulo} ${porId[a.den]?.rotulo}`, `${porId[b.num]?.rotulo} ${porId[b.den]?.rotulo}`)).map((r) => (
                 <button key={`${r.num}/${r.den}`} type="button" onClick={() => { setNum(r.num); setDen(r.den); }}
                   style={{ ...btn, minHeight: 36, fontSize: 13.5, background: r.num === num && r.den === den ? S.tinta : S.papel, color: r.num === num && r.den === den ? S.papel : S.tinta }}>
                   {porId[r.num]?.rotulo} ÷ {porId[r.den]?.rotulo}
@@ -164,11 +166,11 @@ export function SeriesCruzadas() {
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "10px 16px", alignItems: "flex-end" }}>
               <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 14, color: S.mudo }}>Numerador
-                <select value={num} onChange={(e) => setNum(e.target.value)} style={campo}>{vars.map((v) => <option key={v.id} value={v.id}>{v.rotulo}</option>)}</select>
+                <select value={num} onChange={(e) => setNum(e.target.value)} style={campo}>{[...vars].sort((a, b) => alfa(a.rotulo, b.rotulo)).map((v) => <option key={v.id} value={v.id}>{v.rotulo}</option>)}</select>
               </label>
               <span style={{ fontSize: 22, paddingBottom: 8 }}>÷</span>
               <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 14, color: S.mudo }}>Denominador
-                <select value={den} onChange={(e) => setDen(e.target.value)} style={campo}>{vars.map((v) => <option key={v.id} value={v.id}>{v.rotulo}</option>)}</select>
+                <select value={den} onChange={(e) => setDen(e.target.value)} style={campo}>{[...vars].sort((a, b) => alfa(a.rotulo, b.rotulo)).map((v) => <option key={v.id} value={v.id}>{v.rotulo}</option>)}</select>
               </label>
             </div>
             <div onMouseLeave={() => setAno(null)} style={{ maxWidth: 900 }}>
@@ -183,6 +185,7 @@ export function SeriesCruzadas() {
 
           <section aria-labelledby="h-tab" style={{ display: "flex", flexDirection: "column", gap: 10, borderTop: `1px solid ${S.linha}`, paddingTop: 20 }}>
             <h2 id="h-tab" style={{ margin: 0, fontSize: 21, fontWeight: 700 }}>Tabela das séries exibidas</h2>
+            <p style={{ margin: 0, fontSize: 14, color: S.mudo }}>Anos em ordem cronológica.</p>
             <div style={{ overflowX: "auto" }}>
               <table style={{ borderCollapse: "collapse", fontSize: 14, minWidth: 520 }}>
                 <thead><tr style={{ borderBottom: `2px solid ${S.tinta}` }}>
@@ -205,7 +208,7 @@ export function SeriesCruzadas() {
 
           <details style={{ fontSize: 14.5, lineHeight: 1.5 }}>
             <summary style={{ cursor: "pointer", minHeight: 44, display: "inline-flex", alignItems: "center", color: S.sonar, fontWeight: 600 }}>Ressalvas ({(d.ressalvas || []).length})</summary>
-            <ul style={{ margin: "4px 0 8px", paddingLeft: 20, display: "flex", flexDirection: "column", gap: 6 }}>{(d.ressalvas || []).map((r, i) => <li key={i}>{r}</li>)}</ul>
+            <ul style={{ margin: "4px 0 8px", paddingLeft: 20, display: "flex", flexDirection: "column", gap: 6 }}>{[...(d.ressalvas || [])].sort(alfa).map((r, i) => <li key={i}>{r}</li>)}</ul>
           </details>
         </>
       )}

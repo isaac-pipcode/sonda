@@ -520,7 +520,7 @@ def grafico(entidade: str, L: list[dict], grupo: Optional[str], medida: Optional
         arr.sort(key=lambda a: (a["grupo"] is None, a["grupo"] or 0))
     else:
         arr.sort(key=lambda a: -(a["valor"] or 0))
-    return {"grupo": g, "medida": m, "rotulo": rot, "grupos": list(E.grupos), "medidas": {k: v[0] for k, v in E.medidas.items()},
+    return {"grupo": g, "medida": m, "rotulo": rot, "ordem": "cronológica" if g == "ano" else "valor decrescente", "grupos": list(E.grupos), "medidas": {k: v[0] for k, v in E.medidas.items()},
             "barras": arr[:limite], "cortado": len(arr) > limite}
 
 

@@ -13,6 +13,8 @@ const S = { tinta: "#0B0D10", papel: "#FFFFFF", painel: "#F2F3F5", linha: "#D9DC
 const FONTE_UI = "'Archivo Variable','Archivo',sans-serif";
 const FONTE_NUM = "'IBM Plex Mono',monospace";
 const nf = (v) => Number(v).toLocaleString("pt-BR");
+// regra da Sonda: listas em ordem alfabética
+const alfa = (a, b) => String(a).localeCompare(String(b), "pt-BR", { sensitivity: "base" });
 
 const USOS = [
   { destino: "explorar/mesa", titulo: "Explorar", texto: "Monte recortes sobre contratos do FSA, obras, agentes e municípios, veja quanto de cada recorte encontra correspondência nas demais bases e baixe o resultado com a citação da versão usada." },
@@ -80,10 +82,10 @@ export function Inicio({ ir }) {
         <div>
           <h2 style={h2}>Princípios</h2>
           <ul style={{ margin: 0, paddingLeft: 20, fontSize: 16, lineHeight: 1.6, display: "flex", flexDirection: "column", gap: 6 }}>
-            <li>Ausência de dado é ausência, nunca zero.</li>
-            <li>Valores de bases diferentes ficam lado a lado e não são somados.</li>
-            <li>Toda tabela e todo gráfico podem ser baixados com a citação da fonte e da versão.</li>
             <li>As ressalvas metodológicas acompanham cada número.</li>
+            <li>Ausência de dado é ausência, nunca zero.</li>
+            <li>Toda tabela e todo gráfico podem ser baixados com a citação da fonte e da versão.</li>
+            <li>Valores de bases diferentes ficam lado a lado e não são somados.</li>
           </ul>
         </div>
       </section>
@@ -91,7 +93,7 @@ export function Inicio({ ir }) {
       <section aria-labelledby="h-usos" style={{ display: "flex", flexDirection: "column", gap: 16, borderTop: `1px solid ${S.linha}`, paddingTop: 28 }}>
         <h2 id="h-usos" style={{ ...h2, margin: 0 }}>Como usar a Sonda</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: 16 }}>
-          {USOS.map((u) => (
+          {[...USOS].sort((a, b) => alfa(a.titulo, b.titulo)).map((u) => (
             <button key={u.destino} type="button" onClick={() => ir(u.destino)}
               style={{ textAlign: "left", border: `1px solid ${S.linha}`, borderTop: `4px solid ${S.tinta}`, background: S.papel, padding: "16px 18px", cursor: "pointer", fontFamily: FONTE_UI, color: S.tinta, display: "flex", flexDirection: "column", gap: 8 }}>
               <strong style={{ fontSize: 18 }}>{u.titulo} →</strong>
@@ -104,7 +106,7 @@ export function Inicio({ ir }) {
       <section aria-labelledby="h-bases" style={{ display: "flex", flexDirection: "column", gap: 12, borderTop: `1px solid ${S.linha}`, paddingTop: 28 }}>
         <h2 id="h-bases" style={{ ...h2, margin: 0 }}>Bases reunidas</h2>
         <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column" }}>
-          {BASES.map(([b, f]) => (
+          {[...BASES].sort((a, b) => alfa(a[0], b[0])).map(([b, f]) => (
             <li key={b} style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8, padding: "10px 0", borderBottom: `1px solid ${S.linha}`, fontSize: 16 }}>
               <span>{b}</span><span style={{ color: S.mudo, fontSize: 14.5 }}>{f}</span>
             </li>

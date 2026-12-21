@@ -39,6 +39,8 @@ const reais = (v) => {
 };
 const pct = (v, d = 1) => (v == null ? "—" : `${nf(v * 100, d)}%`);
 const curto = (v) => (v >= 1e6 ? `${nf(v / 1e6, v >= 1e7 ? 0 : 1)} mi` : v >= 1e3 ? `${nf(v / 1e3, 0)} mil` : nf(v, v < 1 ? 2 : 0));
+// regra da Sonda: listas, menus e seletores em ordem alfabética (rankings dizem o critério)
+const alfa = (a, b) => String(a).localeCompare(String(b), "pt-BR", { sensitivity: "base", numeric: true });
 const semAcento = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 // medidas da comparação e da tabela: [chave, rótulo, formato]
@@ -61,10 +63,10 @@ const UNIVERSOS = [
   ["sensibilidade_ausentes_zero", "Obras sem retorno informado = zero"],
 ];
 const QUADRANTES = [
-  ["caro_e_grande_publico", "Caro, muito público"],
   ["barato_e_grande_publico", "Barato, muito público"],
-  ["caro_e_pequeno_publico", "Caro, pouco público"],
   ["barato_e_pequeno_publico", "Barato, pouco público"],
+  ["caro_e_grande_publico", "Caro, muito público"],
+  ["caro_e_pequeno_publico", "Caro, pouco público"],
 ];
 
 // seleção da comparação no hash (#/pesquisas/retorno?c=CPB1,CPB2): link compartilhável
@@ -121,7 +123,7 @@ function Hipotese({ h, universo, setUniverso }) {
           : <>Neste universo, custo e público acompanham a taxa em grau parecido.</>}
       </h2>
       <div role="radiogroup" aria-label="Universo da leitura" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        {UNIVERSOS.filter(([k]) => h[k]).map(([k, r]) => (
+        {UNIVERSOS.filter(([k]) => h[k]).sort((a, b) => alfa(a[1], b[1])).map(([k, r]) => (
           <button key={k} type="button" role="radio" aria-checked={universo === k} onClick={() => setUniverso(k)}
             style={{ ...btn, background: universo === k ? S.tinta : S.papel, color: universo === k ? S.papel : S.tinta }}>{r} ({nf(h[k].n)})</button>
         ))}
@@ -264,7 +266,7 @@ function Dispersao({ obras, sel, aoAlternar, soTeste }) {
 function Busca({ obras, sel, aoAlternar }) {
   const [q, setQ] = useState("");
   const termo = semAcento(q.trim());
-  const achados = termo.length < 2 ? [] : obras.filter((o) => semAcento(`${o.obra} ${o.proponente || ""} ${o.distribuidora || ""} ${o.cpb}`).includes(termo)).slice(0, 8);
+  const achados = termo.length < 2 ? [] : obras.filter((o) => semAcento(`${o.obra} ${o.proponente || ""} ${o.distribuidora || ""} ${o.cpb}`).includes(termo)).sort((a, b) => alfa(a.obra, b.obra)).slice(0, 8);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: "1 1 360px", minWidth: 0 }}>
       <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 14, color: S.mudo }}>Buscar filme, produtora, distribuidora ou CPB
@@ -315,7 +317,7 @@ function Comparacao({ obras, sel, aoAlternar, analise }) {
           </tr>
         </thead>
         <tbody>
-          {MEDIDAS.map(([k, rot, f]) => (
+          {[...MEDIDAS].sort((a, b) => alfa(a[1], b[1])).map(([k, rot, f]) => (
             <tr key={k} style={{ borderBottom: `1px solid ${S.linha}` }}>
               <th scope="row" style={{ textAlign: "left", fontWeight: 600, padding: 8 }}>{rot}</th>
               {lista.map((o) => (
@@ -365,6 +367,9 @@ function Tabela({ obras, sel, aoAlternar }) {
   const fmt = Object.fromEntries(MEDIDAS.map(([k, , f]) => [k, f]));
   return (
     <section aria-label="Todas as obras com retorno informado" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <p role="status" style={{ margin: 0, fontSize: 14, color: S.mudo }}>
+        Ordem: {(cols.find(([id]) => id === col) || [, col])[1].toLowerCase()}, {col === "obra" ? (dir > 0 ? "de A a Z" : "de Z a A") : dir > 0 ? "do menor para o maior" : "do maior para o menor"}. Clique no cabeçalho de uma coluna para mudar o critério.
+      </p>
       <div style={{ overflowX: "auto" }}>
         <table style={{ borderCollapse: "collapse", width: "100%", minWidth: 1180, fontSize: 14 }}>
           <caption style={{ position: "absolute", left: -9999 }}>Obras com retorno ao FSA informado</caption>
@@ -490,7 +495,7 @@ export function RetornoPorFilme() {
           {h.por_ano?.length > 0 && (
             <section aria-labelledby="h-ano" style={{ display: "flex", flexDirection: "column", gap: 10, borderTop: `1px solid ${S.linha}`, paddingTop: 20 }}>
               <h2 id="h-ano" style={{ margin: 0, fontSize: 21, fontWeight: 700 }}>Por ano de lançamento</h2>
-              <p style={{ margin: 0, fontSize: 14.5, color: S.mudo, maxWidth: 860 }}>Filmes recentes tiveram menos tempo para retornar dentro da janela 2016–2025: a taxa cai nos últimos anos por isso, não só por desempenho.</p>
+              <p style={{ margin: 0, fontSize: 14.5, color: S.mudo, maxWidth: 860 }}>Anos em ordem cronológica. Filmes recentes tiveram menos tempo para retornar dentro da janela 2016–2025: a taxa cai nos últimos anos por isso, não só por desempenho.</p>
               <div style={{ overflowX: "auto" }}>
                 <table style={{ borderCollapse: "collapse", fontSize: 14, minWidth: 640 }}>
                   <thead><tr style={{ borderBottom: `2px solid ${S.tinta}` }}>
@@ -523,7 +528,7 @@ export function RetornoPorFilme() {
           <details open style={{ fontSize: 14.5, lineHeight: 1.5, borderTop: `1px solid ${S.linha}`, paddingTop: 12 }}>
             <summary style={{ cursor: "pointer", minHeight: 44, display: "inline-flex", alignItems: "center", color: S.sonar, fontWeight: 600 }}>Ressalvas ({h.ressalvas.length})</summary>
             <ul style={{ margin: "4px 0 8px", paddingLeft: 20, display: "flex", flexDirection: "column", gap: 6 }}>
-              {h.ressalvas.map((r, i) => <li key={i}>{r}</li>)}
+              {[...h.ressalvas].sort(alfa).map((r, i) => <li key={i}>{r}</li>)}
             </ul>
           </details>
         </>
