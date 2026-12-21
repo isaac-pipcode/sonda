@@ -56,6 +56,10 @@ const FILTROS_ENT = {
   agentes: ["uf", "municipio", "nivel", "comfsa", "texto"], municipios: ["uf", "texto"],
 };
 const UFS = "AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split(" ");
+const NOME_ENT = { contratos: "Contratos", obras: "Obras", agentes: "Agentes", municipios: "Municípios" };
+// rótulos dos filtros, para pô-los em ordem alfabética
+const ROT_FILTRO = { uf: "UF", anos: "Ano", tipo: "Tipo de obra", fomento: "Fomento", retorno: "Retorno ao FSA (LAI)", chamada: "Chamada",
+  lig: "Ligação com obra", nivel: "Nível na ANCINE", municipio: "Município", comfsa: "Só com contrato do FSA", texto: "Contém" };
 const ROT_FOMENTO = { fsa: "com FSA", so: "só FSA", ambos: "FSA + incentivo fiscal", sem: "sem FSA" };
 const ROT_GRUPO = { regime: "regime de fomento", ano: "ano", tipo: "tipo", uf: "UF", chamada: "chamada", obra: "ligação com obra", municipio: "município", nivel: "nível", fsa: "com ou sem FSA", porte: "custo × público" };
 
@@ -220,7 +224,7 @@ function Campo({ k, f, set, meta }) {
 function Faixas({ faixas, ir }) {
   return (
     <div className="faixas">
-      {faixas.map((x) => {
+      {[...faixas].sort((a, b) => alfa(a.base, b.base)).map((x) => {
         if (x.estado === "ausente") return (
           <div key={x.base} className="faixa ausente">
             <div className="nome"><b>{x.base}</b><small>{x.descricao}</small></div>
@@ -256,8 +260,12 @@ function Faixas({ faixas, ir }) {
 function Tabela({ r, ordem, desc, aoOrdenar, aoPagina }) {
   if (!r.total) return <p className="vazio">Nenhum registro neste recorte. Afrouxe um filtro.</p>;
   const ini = (r.pagina - 1) * r.por_pagina;
+  const colOrdem = r.colunas.find((c) => c.chave === ordem);
   return (
     <>
+      <p className="meta" role="status" style={{ margin: "0 0 6px" }}>
+        {colOrdem ? <>Ordem: {colOrdem.rotulo.toLowerCase()}, {NUMERICAS.has(ordem) ? (desc ? "do maior para o menor" : "do menor para o maior") : (desc ? "de Z a A" : "de A a Z")}.</> : <>Ordem: a da base de partida.</>} Clique no cabeçalho de uma coluna para mudar o critério.
+      </p>
       <div className="scroll">
         <table className="stack">
           <thead><tr>{r.colunas.map((c) => (
@@ -438,12 +446,6 @@ export function Explorar({ ir }) {
 
   return (
     <div className="sm">
-      <div className="partidas" role="group" aria-label="Recortes de partida">
-        <span>Comece por</span>
-        {Object.entries(PARTIDAS).sort((a, b) => alfa(a[1].rot, b[1].rot)).map(([k, p]) => (
-          <button key={k} type="button" className="chip" aria-pressed={st.partida === k} onClick={() => mudar(estadoDaPartida(k))}>{p.rot}</button>
-        ))}
-      </div>
       {aviso && <p role="status" className="sub" style={{ background: "var(--panel)", padding: "10px 14px", borderLeft: "4px solid var(--sonar)", maxWidth: "none" }}>{aviso}</p>}
       <div className="mesa">
         <aside className={`filtros${filtrosAbertos ? "" : " fechado"}`} aria-label="Montar o recorte">
@@ -453,11 +455,11 @@ export function Explorar({ ir }) {
           </button>
           <fieldset className="ent">
             <legend>O que você quer ler</legend>
-            {["contratos", "obras", "agentes", "municipios"].map((k) => (
+            {["contratos", "obras", "agentes", "municipios"].sort((a, b) => alfa(ents?.[a]?.nome || NOME_ENT[a], ents?.[b]?.nome || NOME_ENT[b])).map((k) => (
               <label key={k}>
                 <input type="radio" name="ent" value={k} checked={st.ent === k}
                   onChange={() => mudar({ partida: null, ent: k, f: {}, ordem: null, desc: true, pagina: 1, grupo: null, medida: null })} />
-                {ents?.[k]?.nome || { contratos: "Contratos", obras: "Obras", agentes: "Agentes", municipios: "Municípios" }[k]}
+                {ents?.[k]?.nome || NOME_ENT[k]}
                 <small>{ents ? nf(ents[k].n) : ""}</small>
               </label>
             ))}
@@ -465,7 +467,7 @@ export function Explorar({ ir }) {
           <fieldset>
             <legend>Recorte</legend>
             <div style={{ display: "grid", gap: 12 }}>
-              {filtrosEnt.map((k) => <Campo key={k} k={k} f={st.f} set={setFiltro} meta={meta} />)}
+              {[...filtrosEnt].sort((a, b) => alfa(ROT_FILTRO[a] || a, ROT_FILTRO[b] || b)).map((k) => <Campo key={k} k={k} f={st.f} set={setFiltro} meta={meta} />)}
             </div>
             {nfil > 0 && <button type="button" className="limpar" onClick={() => mudar({ ...st, partida: null, f: {}, pagina: 1 })}>Limpar {nfil} {nfil > 1 ? "filtros" : "filtro"}</button>}
           </fieldset>
