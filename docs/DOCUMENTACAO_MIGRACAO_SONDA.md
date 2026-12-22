@@ -15,7 +15,7 @@ Um banco SQLite (`fsa.db`, ~5 MB) com **quatro núcleos de dados** integrados e 
 
 | Núcleo | Fonte | Cobertura | Granularidade |
 |---|---|---|---|
-| **Fomento** | Dados Abertos ANCINE (conj. 22) + OCR dos Relatórios de Gestão | 2008–2024 | contrato |
+| **Fomento** | Dados Abertos ANCINE (conj. 22) + OCR dos Relatórios de Gestão | 2009–2026 | contrato |
 | **Obra/Mercado** | Dados Abertos (conj. 11, 28) | 1995–2026 | obra (CPB) |
 | **Receita/Retorno** | OCR dos Relatórios de Gestão | 2016–2024 | ano × fonte |
 | **Exibição** | ANCINE + IBGE (planilha) | atual | município |
@@ -93,7 +93,7 @@ Três chaves primárias distintas governam todo o ecossistema:
 
 ```
 FOMENTO
-  fato_contrato_serie   4.473  contratos 2008-24 (fonte primária: dados abertos)
+  fato_contrato_serie   5.474  contratos 2009-26 (fonte primária: dados abertos)
                                campos-chave: cpb, cpb_metodo, cpb_score,
                                valor_contratado, valor_liberado, uf/municipio_proponente
   fato_contrato           859  contratos 2021-22 (fonte: OCR, p/ validação cruzada)

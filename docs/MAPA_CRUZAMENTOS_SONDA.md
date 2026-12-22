@@ -12,6 +12,8 @@ O ecossistema de dados da ANCINE tem **três chaves primárias distintas**, e en
 
 **A descoberta que estrutura tudo:** o conjunto **11** é o único que liga `nº contrato FSA` ↔ `CPB`. Ele é a ponte entre o universo do *fomento* e o universo da *obra*. Sem ele, o cruzamento fomento×mercado seria probabilístico.
 
+> **Atualização de 22/12/2026:** o conjunto 22 passou a trazer o nº do contrato. A rota 22 → 11 → 28 é agora direta (ver "Contratos do FSA" no README). O trecho abaixo vale para as bases anteriores.
+
 **A armadilha:** o conjunto **22** (contratos FSA) **não traz o nº do contrato**. Então a rota 22 → 11 → 28 exige título como intermediário. Verificado: 97,9% dos títulos do conj.11 mapeiam para um CPB único, então o risco é baixo — mas o método deve ser registrado por vínculo (ver `13_serie_historica.py`, campo `cpb_metodo`/`cpb_score`).
 
 ---

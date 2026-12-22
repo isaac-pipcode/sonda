@@ -6,7 +6,7 @@ que liga, o que sobra e como a ligação foi feita (confiança do vínculo).
 
 Os segmentos do salto 1 são EXCLUSIVOS e somam o total de contratos:
   seguro   — CPB por número de contrato (1,00) ou por título único (0,95);
-  ambíguo  — título com mais de um CPB (0,60), fora das análises até triagem;
+  ambíguo  — mesmo título com outra produtora, ou mais de um CPB possível (0,60), fora das análises;
   sem obra — nenhum CPB encontrado.
 """
 from __future__ import annotations
@@ -88,7 +88,7 @@ def calcular(fsa_con: Optional[sqlite3.Connection] = None) -> dict:
         "elo_ausente": ELO_AUSENTE,
         "ressalvas": [
             "Valores em R$ correntes, sem deflacionar.",
-            "O vínculo por título único tem confiança 0,95; os de título ambíguo (0,60) ficam fora das análises até triagem manual.",
+            "Confiança 1,00: nº do contrato; 0,95: mesmo título e mesma produtora (CNPJ). Com 0,60 (outra produtora ou mais de um CPB possível), o vínculo fica fora das análises.",
             "Sem obra não significa erro: pode ser obra ainda não lançada ou certificada (hipótese, não verificada).",
             "O conj. 28 da ANCINE só traz cinema: obra sem bilheteria pode ser de TV ou VoD (hipótese, não verificada).",
         ],

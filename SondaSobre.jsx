@@ -27,14 +27,16 @@ const Mono = ({ children }) => <code style={{ fontFamily: FONTE_NUM, fontSize: 1
 // bases em ordem alfabética
 const BASES = [
   ["Agentes econômicos do setor", "ANCINE, dados abertos, cadastro de agentes econômicos registrados", "razão social, CNPJ, município, UF e nível de registro das empresas"],
+  ["Bilheteria das obras brasileiras", "ANCINE, dados abertos, conjunto 28", "público e renda por obra lançada em sala, identificada pelo CPB"],
+  ["Contratos do Fundo Setorial do Audiovisual", "ANCINE, dados abertos, conjunto 22 (com os conjuntos 3 e 11 e os cadastros de produtores e de agentes para enriquecimento)", "número do contrato, valor contratado e liberado, chamada, proponente, distribuidora ou programadora e UF, de 2009 a 2026"],
+  ["Exibições de longas brasileiros (SCB)", "ANCINE, Sistema de Controle de Bilheteria, obtida por pedido de acesso à informação", "público, sessões e dias em exibição por obra, de janeiro de 2018 a dezembro de 2026"],
+  ["Filmes brasileiros lançados em salas", "ANCINE, Observatório Brasileiro do Cinema e do Audiovisual, listagem publicada em 03/06/2026", "direção, gênero, produtoras e UF, distribuidora, máximo de salas, público e renda, de 1995 a 2025"],
   ["Incentivo fiscal", "ANCINE, dados abertos, conjunto 10", "projetos de obras apoiados por mecanismos de incentivo, identificados pelo CPB"],
   ["Mapa Cultural", "plataforma pública de agentes e espaços culturais (coleta em preparação)", "agentes, espaços e eventos culturais por município"],
-  ["Salas de exibição por município", "levantamento de salas e população por município", "salas, assentos e população de cada município com cinema"],
-  ["Bilheteria das obras brasileiras", "ANCINE, dados abertos, conjunto 28", "público e renda por obra lançada em sala, identificada pelo CPB"],
-  ["Contratos do Fundo Setorial do Audiovisual", "ANCINE, dados abertos, conjunto 22 (com os conjuntos 3, 10 e 11 para enriquecimento)", "valor contratado e liberado, chamada, proponente e UF"],
-  ["RIDAB", "repositório de terceiros com dados oficiais já tratados (ANCINE, IBGE), lido numa revisão fixada", "incentivo fiscal, salas, população e relatórios diários de exibição"],
   ["Receitas do FSA", "Relatórios de Gestão do FSA, extraídos por OCR", "receitas anuais por fonte, de 2019 a 2024"],
   ["Retorno ao FSA por contrato", "ANCINE, resposta ao pedido de acesso à informação 01481.000708/2026-13", "retorno de cada contrato de investimento em longa-metragem, de 2016 a 2025"],
+  ["RIDAB", "repositório de terceiros com dados oficiais já tratados (ANCINE, IBGE), lido numa revisão fixada", "incentivo fiscal, salas, população e relatórios diários de exibição"],
+  ["Salas de exibição por município", "levantamento de salas e população por município", "salas, assentos e população de cada município com cinema"],
 ];
 
 export function Sobre() {

@@ -91,6 +91,23 @@ def carregar(con: Optional[sqlite3.Connection] = None, versao: Optional[str] = N
     return _montar(con, versao or "teste")
 
 
+FONTE_DISTRIBUIDORAS = "Lançamentos por distribuidora (ANCINE conj. 28)"
+FONTE_LISTAGEM = "Listagem de filmes lançados, 1995–2025 (OCA/ANCINE)"
+FONTE_SCB = "SCB, sessões de 2018 a 2026 (ANCINE, por LAI)"
+
+
+def _tipo(genero: Optional[str]) -> Optional[str]:
+    """Gênero da listagem na grafia do arquivo por distribuidora."""
+    g = (genero or "").upper() or None
+    return "VÍDEOMUSICAL" if g == "VIDEOMUSICAL" else g
+
+
+def _uf_listagem(lst: Optional[dict]) -> Optional[str]:
+    """Primeira UF válida da(s) produtora(s) majoritária(s) ("RJ/SP" → "RJ")."""
+    partes = [p.strip() for p in ((lst or {}).get("uf") or "").split("/")]
+    return next((p for p in partes if p in UFS), None)
+
+
 def _montar(con: sqlite3.Connection, versao: str) -> Dados:
     q = lambda sql, *a: con.execute(sql, a).fetchall()  # noqa: E731
 
@@ -100,9 +117,13 @@ def _montar(con: sqlite3.Connection, versao: str) -> Dados:
         # vínculo com a obra só acima do limiar; abaixo dele, o CPB candidato fica de fora (ressalva de cpb_score)
         "cpb": r[10] if (r[10] and (r[12] or 0) >= LIMIAR_CPB) else None,
         "metodo": r[11] if (r[12] or 0) >= LIMIAR_CPB else None, "score": r[12],
+        "n_contrato": r[13], "programadora": r[14], "data_dou": r[15], "retorno": r[16],
+        "taxa_retorno": (r[16] / r[9]) if (r[16] is not None and r[9]) else None,
     } for r in q("SELECT contrato_serie_id, titulo_projeto, chamada_publica, ano_contrato, cnpj_proponente, "
                  "razao_proponente, uf_proponente, municipio_proponente, valor_contratado, valor_liberado, "
-                 "cpb, cpb_metodo, cpb_score FROM fato_contrato_serie ORDER BY contrato_serie_id")]
+                 "s.cpb, cpb_metodo, cpb_score, s.n_contrato, razao_programadora, data_dou, r.retorno "
+                 "FROM fato_contrato_serie s LEFT JOIN fato_retorno_fsa_contrato r ON r.n_contrato = s.n_contrato "
+                 "ORDER BY contrato_serie_id")]
 
     incentivos: dict[str, int] = dict(q("SELECT cpb, COUNT(*) FROM fato_fomento_indireto WHERE cpb IS NOT NULL GROUP BY cpb"))
     tem_retorno = bool(q("SELECT 1 FROM sqlite_master WHERE name = 'fato_retorno_fsa_contrato'"))
@@ -125,9 +146,24 @@ def _montar(con: sqlite3.Connection, versao: str) -> Dados:
             k = _chave_mun(c["municipio"], c["uf"])
             por_mun[k] = por_mun.get(k, 0) + 1
 
+    listagem = {r[0]: {"ano": r[1], "titulo": r[2], "direcao": r[3], "genero": r[4], "produtora": r[5], "uf": r[6],
+                       "distribuidora": r[7], "max_salas": r[8], "publico": r[9], "renda": r[10]}
+                for r in q("SELECT cpb, ano_lancamento, titulo, direcao, genero, produtora_majoritaria, uf_majoritaria, distribuidora, "
+                           "max_salas, publico, renda FROM fato_lancamento_listagem WHERE cpb IS NOT NULL")}
+    scb = {r[0]: {"ano": r[1], "publico": r[2], "sessoes": r[3], "dias": r[4]}
+           for r in q("SELECT cpb, ano_primeira_exibicao, publico, sessoes, dias_exibicao FROM fato_exibicao_scb")}
+    # Universo: as obras do arquivo por distribuidora e, ao lado, as que só a listagem 1995–2025 traz
+    # (quase todas anteriores a 2009). `fonte_publico` diz de onde vêm público e renda de cada linha.
+    lancadas = [(*r, FONTE_DISTRIBUIDORAS) for r in q(
+        "SELECT cpb, titulo, ano_lancamento, tipo_obra, publico, renda, distribuidora, n_distribuidoras "
+        "FROM fato_bilheteria WHERE cpb IS NOT NULL")]
+    ja = {r[0] for r in lancadas}
+    lancadas += [(k, v["titulo"].upper(), v["ano"], _tipo(v["genero"]), v["publico"], v["renda"],
+                  v["distribuidora"], None, FONTE_LISTAGEM) for k, v in listagem.items() if k not in ja]
+
     obras = []
-    for r in q("SELECT cpb, titulo, ano_lancamento, tipo_obra, publico, renda, distribuidora, n_distribuidoras "
-               "FROM fato_bilheteria WHERE cpb IS NOT NULL ORDER BY cpb"):
+    for r in sorted(lancadas):
+        lst, exib = listagem.get(r[0]), scb.get(r[0])
         cs = por_cpb.get(r[0], [])
         contratado = sum(c["contratado"] or 0 for c in cs) if cs else None
         liberado = sum(c["liberado"] or 0 for c in cs) if cs else None
@@ -135,8 +171,17 @@ def _montar(con: sqlite3.Connection, versao: str) -> Dados:
         obras.append({
             "cpb": r[0], "titulo": r[1], "ano": r[2], "tipo": r[3], "publico": r[4], "renda": r[5],
             "distribuidora": r[6], "n_distribuidoras": r[7],
-            # UF da obra = UF da sede do proponente do primeiro contrato (obras sem FSA não têm UF na base)
-            "uf": ufs[0] if ufs else None,
+            "fonte_publico": r[8], "direcao": lst["direcao"] if lst else None, "produtora": lst["produtora"] if lst else None,
+            "max_salas": lst["max_salas"] if lst else None,
+            "sessoes": exib["sessoes"] if exib else None, "dias_exibicao": exib["dias"] if exib else None,
+            # UF da obra = sede do proponente do primeiro contrato; sem FSA, a da primeira produtora majoritária da listagem
+            "uf": ufs[0] if ufs else _uf_listagem(lst),
+            "medidas_publico": [m for m in (
+                {"fonte": FONTE_DISTRIBUIDORAS, "ano": r[2], "publico": r[4], "renda": r[5]} if r[8] == FONTE_DISTRIBUIDORAS else None,
+                {"fonte": FONTE_LISTAGEM, "ano": lst["ano"], "publico": lst["publico"], "renda": lst["renda"],
+                 "max_salas": lst["max_salas"]} if lst else None,
+                {"fonte": FONTE_SCB, "ano": exib["ano"], "publico": exib["publico"], "renda": None,
+                 "sessoes": exib["sessoes"], "dias": exib["dias"]} if exib else None) if m],
             "n_contratos": len(cs), "fsa_contratado": contratado, "fsa_liberado": liberado,
             "n_incentivos": incentivos.get(r[0], 0),
             "razao": (r[5] / contratado) if (contratado and r[5] is not None) else None,
@@ -221,19 +266,19 @@ def _taxa_agregada(L: list[dict]) -> Optional[float]:
     return _soma(f, "retorno_fsa") / b if b else None
 
 
-# Cortes do agrupamento "porte" (FSA liberado × público): medianas das obras do teste da hipótese
-# (2016–2023, retorno informado, investimento ligado), ver sonda/retorno.py.
-CORTE_LIBERADO = 1_300_000
-CORTE_PUBLICO = 2_700
+# Cortes do agrupamento "porte" (FSA liberado × público): medianas arredondadas das obras do teste da
+# hipótese (2016–2023, retorno informado, investimento ligado), ver sonda/retorno.py.
+CORTE_LIBERADO = 1_050_000
+CORTE_PUBLICO = 2_800
 
 
 def _porte(r: dict) -> str:
+    """Rótulo literal do grupo, com os cortes em números (sem adjetivos)."""
     if not r.get("fsa_liberado"):
         return "sem FSA liberado"
-    """Rótulo literal do grupo, com os cortes em números (sem adjetivos)."""
     inv = "acima de" if r["fsa_liberado"] > CORTE_LIBERADO else "até"
     pub = "acima de" if (r.get("publico") or 0) > CORTE_PUBLICO else "até"
-    return f"FSA liberado {inv} R$ 1,3 mi · público {pub} 2.700"
+    return f"FSA liberado {inv} R$ 1,05 mi · público {pub} 2.800"
 
 
 def _razao_agregada(L: list[dict]) -> Optional[float]:
@@ -246,10 +291,11 @@ ENT: dict[str, Entidade] = {
     "contratos": Entidade(
         "Contratos", "contrato", "contratos", "FSA · contratos (ANCINE conj. 22)",
         ("uf", "anos", "chamada", "lig", "texto"),
-        (("titulo", "Projeto"), ("proponente", "Proponente"), ("uf", "UF"), ("ano", "Ano"), ("chamada", "Chamada"),
-         ("contratado", "Contratado (R$)"), ("liberado", "Liberado (R$)"), ("cpb", "Obra (CPB)")),
+        (("titulo", "Projeto"), ("n_contrato", "Nº do contrato"), ("proponente", "Proponente"), ("uf", "UF"), ("ano", "Ano"),
+         ("chamada", "Chamada"), ("contratado", "Contratado (R$)"), ("liberado", "Liberado (R$)"),
+         ("retorno", "Retorno ao FSA (R$)"), ("taxa_retorno", "Retorno ÷ liberado"), ("cpb", "Obra (CPB)")),
         "id",
-        lambda r: f"{r['titulo']} {r['proponente']} {r['cnpj']} {r['cpb'] or ''}",
+        lambda r: f"{r['titulo']} {r['n_contrato'] or ''} {r['proponente']} {r['cnpj']} {r['cpb'] or ''}",
         lambda L: [
             {"valor": len(L), "rotulo": "contratos", "formato": "n"},
             {"valor": _soma(L, "contratado"), "rotulo": "contratado", "formato": "reais"},
@@ -258,7 +304,7 @@ ENT: dict[str, Entidade] = {
              "rotulo": "ligados a uma obra", "formato": "pct"}],
         lambda L, D: [
             _faixa("FSA · contratos", "a base desta entidade", "—", len(L), len(L)),
-            _faixa("Obras lançadas em sala", "ANCINE conj. 28, via ponte contrato↔CPB (conj. 11), confiança ≥ 0,95",
+            _faixa("Obras lançadas em sala", "ANCINE conj. 28 e listagem 1995–2025, confiança ≥ 0,95",
                    "nº contrato → CPB", sum(1 for r in L if r["cpb"] in D.obra_por), len(L)),
             _faixa("Produtoras registradas", "OCA · cadastro de agentes da ANCINE", "CNPJ",
                    sum(1 for r in L if r["cnpj"] in D.agente_por), len(L)),
@@ -266,22 +312,23 @@ ENT: dict[str, Entidade] = {
                    sum(1 for r in L if _chave_mun(r["municipio"], r["uf"]) in D.mun_por), len(L)),
             _faixa("Município IBGE e valor captado", "RIDAB · agentes econômicos e renúncia fiscal", "CNPJ · SALIC",
                    estado="fora"),
-            _faixa("Retorno ao FSA por contrato", "nenhuma base traz o valor devolvido por contrato", "nº contrato",
-                   estado="ausente", pedido="retorno")],
+            _faixa("Retorno ao FSA por contrato", "ANCINE por LAI, 2016–2025; só retornos positivos", "nº contrato",
+                   sum(1 for r in L if r["retorno"] is not None), len(L))],
         {"ano": lambda r: r["ano"], "uf": lambda r: r["uf"] or "sem UF", "chamada": lambda r: r["chamada"] or "—",
          "obra": lambda r: "com obra" if r["cpb"] else "sem obra"},
         {"n": ("Contratos", len), "contratado": ("Valor contratado", lambda L: _soma(L, "contratado")),
-         "liberado": ("Valor liberado", lambda L: _soma(L, "liberado"))},
-        ("fato_contrato_serie",),
+         "liberado": ("Valor liberado", lambda L: _soma(L, "liberado")), "retorno": ("Retorno ao FSA", lambda L: _soma(L, "retorno"))},
+        ("fato_contrato_serie", "vw_retorno_contrato"),
     ),
     "obras": Entidade(
-        "Obras", "obra", "obras", "Obras lançadas em sala (ANCINE conj. 28)",
+        "Obras", "obra", "obras", "Obras lançadas em sala, 1995–2026 (ANCINE conj. 28 e listagem OCA)",
         ("uf", "anos", "tipo", "fomento", "retorno", "texto"),
-        (("titulo", "Obra"), ("ano", "Lançamento"), ("tipo", "Tipo"), ("publico", "Público"), ("renda", "Renda bruta (R$)"),
+        (("titulo", "Obra"), ("direcao", "Direção"), ("ano", "Lançamento"), ("tipo", "Tipo"), ("uf", "UF"), ("max_salas", "Máx. de salas"),
+         ("publico", "Público"), ("renda", "Renda bruta (R$)"),
          ("fsa_liberado", "FSA liberado (R$)"), ("retorno_fsa", "Retorno ao FSA (R$)"), ("taxa_retorno", "Retorno ÷ FSA"),
          ("razao", "Renda ÷ FSA"), ("n_incentivos", "Incentivos")),
         "cpb",
-        lambda r: f"{r['titulo']} {r['cpb']} {r['distribuidora'] or ''}",
+        lambda r: f"{r['titulo']} {r['cpb']} {r['direcao'] or ''} {r['produtora'] or ''} {r['distribuidora'] or ''}",
         lambda L: [
             {"valor": len(L), "rotulo": "obras", "formato": "n"},
             {"valor": _soma(L, "publico"), "rotulo": "espectadores", "formato": "n"},
@@ -291,6 +338,10 @@ ENT: dict[str, Entidade] = {
             _faixa("Obras lançadas em sala", "a base desta entidade", "—", len(L), len(L)),
             _faixa("Contratos do FSA", "ANCINE conj. 22, vínculo com confiança ≥ 0,95", "CPB",
                    sum(1 for r in L if r["n_contratos"]), len(L)),
+            _faixa("Listagem de filmes lançados", "OCA/ANCINE, 1995–2025: direção, produtoras, UF e máximo de salas", "CPB",
+                   sum(1 for r in L if any(m["fonte"] == FONTE_LISTAGEM for m in r["medidas_publico"])), len(L)),
+            _faixa("Exibições declaradas no SCB", "ANCINE por LAI, 2018–2026: público, sessões e dias em exibição", "CPB",
+                   sum(1 for r in L if r["sessoes"] is not None), len(L)),
             _faixa("Fomento indireto (Leis de Incentivo)", "ANCINE conj. 10, sem o valor captado", "CPB",
                    sum(1 for r in L if r["n_incentivos"]), len(L)),
             _faixa("Público por município e ano", "RIDAB · bilheteria diária município × filme", "CPB · título",
@@ -309,7 +360,11 @@ ENT: dict[str, Entidade] = {
         ("fato_bilheteria",),
         ("Renda bruta de bilheteria não é retorno ao FSA: antes do fundo vêm exibidor, distribuidora e coprodutores. "
          "A razão renda ÷ FSA é um indicador de mercado, não de reembolso.",
-         "A UF da obra é a da sede do proponente do contrato do FSA; obras sem FSA ficam sem UF.",
+         "A UF da obra é a da sede do proponente do contrato do FSA; nas obras sem FSA, a da primeira produtora majoritária "
+         "na listagem da ANCINE.",
+         "Público e renda vêm do arquivo de lançamentos por distribuidora; nas obras que ele não traz (quase todas anteriores a "
+         "2009), vêm da listagem de filmes lançados. A ficha mostra as medidas de cada fonte lado a lado, sem correção.",
+         "Filme antigo relançado pode aparecer com o ano e o público do relançamento no arquivo por distribuidora.",
          "Retorno ao FSA: ANCINE, LAI 01481.000708/2026-13, de 01/01/2016 a 31/12/2025. Só constam contratos com "
          "retorno positivo; obra sem valor = 'não consta', não zero comprovado. O retorno inclui receitas fora das salas.",
          "Retorno ÷ FSA = retorno ÷ FSA liberado na obra; obras recentes tiveram menos tempo para retornar.",
@@ -608,6 +663,7 @@ def ficha(entidade: str, id_: str, D: Optional[Dados] = None) -> Optional[dict]:
         cs = [c for c in D.contratos if c["cpb"] == r["cpb"]]
         out["ligacoes"]["contratos"] = [{**_ref("contratos", c), "chamada": c["chamada"], "ano": c["ano"],
                                          "proponente": c["proponente"], "metodo": c["metodo"], "score": c["score"],
+                                         "n_contrato": c["n_contrato"], "retorno": c["retorno"],
                                          "contratado": c["contratado"]} for c in cs]
         out["retorno"] = {
             "investimento_liberado": r["fsa_liberado"], "renda_bruta": r["renda"],
@@ -625,12 +681,10 @@ def ficha(entidade: str, id_: str, D: Optional[Dados] = None) -> Optional[dict]:
         a = D.agente_por.get(r["cnpj"])
         out["ligacoes"]["obra"] = {**_ref("obras", o), "publico": o["publico"]} if o else None
         out["ligacoes"]["agente"] = {**_ref("agentes", a), "nivel": a["nivel"]} if a else None
-        out["elos"] = [{"rotulo": "Valor devolvido ao FSA por este contrato", "estado": "ausente", "pedido": "retorno",
-                        "descricao": ("a LAI traz o retorno por nº de contrato, mas o conj. 22 não traz o nº: o retorno "
-                                      "aparece somado na ficha da obra") if D.tem_retorno else "nenhuma base traz este dado"}]
+        out["elos"] = []
         if not o:
             out["elos"].insert(0, {"rotulo": "Sem obra vinculada", "estado": "ausente",
-                                   "descricao": "obra ainda não lançada em sala, de TV/VoD, ou título ambíguo (hipóteses)"})
+                                   "descricao": "obra ainda não lançada em sala, de TV/VoD, ou com vínculo não confirmado (hipóteses)"})
     elif entidade == "agentes":
         cs = [c for c in D.contratos if c["cnpj"] == r["cnpj"]]
         cpbs = list(dict.fromkeys(c["cpb"] for c in cs if c["cpb"]))

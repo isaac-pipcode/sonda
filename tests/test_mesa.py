@@ -36,29 +36,32 @@ def _banco_ok() -> bool:
         return False
 
 
+# obras com vínculo ≥ 0,95: 1.156 no arquivo por distribuidora e 22 só na listagem 1995–2025 (base de 2026-12-22)
+N_FSA = 1178
+
 precisa_banco = pytest.mark.skipif(not _banco_ok(), reason="Postgres indisponível")
 
 
 # ── módulo ──────────────────────────────────────────────────────────────────
 
 def test_entidades_tem_o_tamanho_das_tabelas(D):
-    assert len(D.contratos) == 4473
+    assert len(D.contratos) == 5474
     assert len(D.agentes) == 12086
     assert len(D.municipios) == 502
     assert len(D.obras) >= 2293
 
 
 def test_retorno_por_obra_bate_com_a_visao_pareada(D):
-    """As obras com FSA da mesa são as mesmas 770 de vw_serie_fomento_mercado (confiança ≥ 0,95)."""
+    """As obras com FSA da mesa são as de vw_serie_fomento_mercado mais as que só a listagem 1995–2025 traz."""
     r = mesa.recorte("obras", {"fomento": "fsa"}, D=D)
-    assert r["total"] == 770
-    assert r["titulo"] == "770 obras com fomento do FSA"
+    assert r["total"] == N_FSA
+    assert r["titulo"] == "1.178 obras com fomento do FSA"
     faixas = {f["base"]: f for f in r["faixas"]}
     assert faixas["Contratos do FSA"]["pct"] == 100.0
     assert faixas["Público por município e ano"]["estado"] == "fora"
     ret = faixas["Retorno ao FSA por obra"]
     if D.tem_retorno:                                       # base com a tabela da LAI
-        assert ret["estado"] == "factual" and 0 < ret["n"] < 770
+        assert ret["estado"] == "factual" and 0 < ret["n"] < N_FSA
     else:
         assert ret["estado"] == "ausente" and "n" not in ret   # ausência não é zero
 
@@ -68,7 +71,7 @@ def test_filtro_e_grupo_do_retorno_lai(D):
         pytest.skip("base sem a tabela da LAI")
     com = mesa.recorte("obras", {"fomento": "fsa", "retorno": "com"}, D=D)
     sem = mesa.recorte("obras", {"fomento": "fsa", "retorno": "sem"}, D=D)
-    assert com["total"] + sem["total"] == 770
+    assert com["total"] + sem["total"] == N_FSA
     g = mesa.recorte("obras", {"fomento": "fsa", "retorno": "com"}, grupo="porte", medida="taxa_retorno", D=D)["grafico"]
     assert len(g["barras"]) == 4 and all(0 < b["valor"] < 1 for b in g["barras"])
 
@@ -76,7 +79,7 @@ def test_filtro_e_grupo_do_retorno_lai(D):
 def test_regimes_so_fsa_e_com_incentivo_particionam_o_recorte(D):
     so = mesa.recorte("obras", {"fomento": "so"}, D=D)["total"]
     ambos = mesa.recorte("obras", {"fomento": "ambos"}, D=D)["total"]
-    assert so + ambos == 770
+    assert so + ambos == N_FSA
     g = mesa.recorte("obras", {"fomento": "fsa"}, grupo="regime", medida="razao", D=D)["grafico"]
     regimes = {b["grupo"]: b for b in g["barras"]}
     assert set(regimes) == {"só FSA", "FSA + incentivo fiscal"}
@@ -151,7 +154,7 @@ def test_rota_recorte_com_envelope(cli):
     assert r.status_code == 200
     j = r.json()
     assert j["proveniencia"]["fixity"] == j["dados"]["versao_base"]
-    assert j["dados"]["total"] == 770
+    assert j["dados"]["total"] == N_FSA
     assert j["avisos"]
 
 
@@ -160,7 +163,7 @@ def test_rota_recorte_entidade_desconhecida(cli):
 
 
 def test_rota_mesa_ficha_busca_csv(cli):
-    assert cli.get("/api/mesa").json()["dados"]["entidades"]["contratos"]["n"] == 4473
+    assert cli.get("/api/mesa").json()["dados"]["entidades"]["contratos"]["n"] == 5474
     assert cli.get("/api/ficha/municipios/2").json()["dados"]["registro"]["municipio"] == "RIO BRANCO"
     assert cli.get("/api/ficha/obras/NADA").status_code == 404
     assert cli.get("/api/busca", params={"q": "niteroi"}).json()["dados"]
@@ -209,3 +212,19 @@ def test_pedido_novo_e_apoio_sem_vazar_contato(cli):
     assert ap["apoios"] == 2
     assert all("contato" not in x for x in cli.get("/api/pedidos").json()["dados"])
     assert cli.post("/api/pedidos/nao-existe/apoio").status_code == 404
+
+
+def test_obras_da_listagem_entram_com_a_fonte_declarada(D):
+    antes_2009 = [o for o in D.obras if o["ano"] and o["ano"] < 2009]
+    assert len(antes_2009) > 500 and {o["fonte_publico"] for o in antes_2009} == {mesa.FONTE_LISTAGEM}
+    assert len({o["cpb"] for o in D.obras}) == len(D.obras)          # nenhuma obra entra duas vezes
+
+
+def test_ficha_mostra_as_medidas_de_publico_lado_a_lado(D):
+    m = {x["fonte"]: x["publico"] for x in mesa.ficha("obras", "B1700085300000", D=D)["registro"]["medidas_publico"]}
+    assert m == {mesa.FONTE_DISTRIBUIDORAS: 11565, mesa.FONTE_LISTAGEM: 11780, mesa.FONTE_SCB: 8786}
+
+
+def test_retorno_aparece_no_proprio_contrato(D):
+    r = mesa.recorte("contratos", {"texto": "PR-01.948"}, D=D)["linhas"]
+    assert len(r) == 1 and r[0]["retorno"] == pytest.approx(63095.56) and r[0]["cpb"] == "B1700085300000"

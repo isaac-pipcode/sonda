@@ -35,13 +35,13 @@ const alfa = (a, b) => String(a).localeCompare(String(b), "pt-BR", { sensitivity
 
 // colunas: como formatar cada uma na tabela (as demais saem como texto)
 const FMT_COL = {
-  contratado: mi, liberado: mi, renda: mi, fsa_contratado: mi, fsa_liberado: mi, retorno_fsa: mi,
+  contratado: mi, liberado: mi, renda: mi, fsa_contratado: mi, fsa_liberado: mi, retorno_fsa: mi, retorno: mi, max_salas: nf,
   taxa_retorno: (v) => (v == null ? "—" : `${nf(v * 100, 1)}%`),
   publico: nf, n_incentivos: nf, n_contratos: nf, salas: nf, assentos: nf, populacao: nf, n_agentes: nf,
   razao: (v) => nf(v, 2), salas_100mil: (v) => nf(v, 2),
 };
 const NUMERICAS = new Set([...Object.keys(FMT_COL), "ano", "nivel"]);
-const MONO = new Set(["cnpj", "cpb"]);
+const MONO = new Set(["cnpj", "cpb", "n_contrato"]);
 
 // recortes de partida: o que a pesquisa costuma perguntar primeiro
 export const PARTIDAS = {
@@ -205,8 +205,8 @@ function Campo({ k, f, set, meta }) {
   if (k === "uf") return sel("uf", "UF", UFS.map((u) => [u, u]));
   if (k === "anos") return (
     <div className="par">
-      <label className="campo">Ano de<input inputMode="numeric" value={f.ano_de ?? ""} placeholder="2009" onChange={(e) => set("ano_de", e.target.value, true)} /></label>
-      <label className="campo">até<input inputMode="numeric" value={f.ano_ate ?? ""} placeholder="2024" onChange={(e) => set("ano_ate", e.target.value, true)} /></label>
+      <label className="campo">Ano de<input inputMode="numeric" value={f.ano_de ?? ""} placeholder="1995" onChange={(e) => set("ano_de", e.target.value, true)} /></label>
+      <label className="campo">até<input inputMode="numeric" value={f.ano_ate ?? ""} placeholder="2026" onChange={(e) => set("ano_ate", e.target.value, true)} /></label>
     </div>
   );
   if (k === "chamada") return sel("chamada", "Chamada", (meta?.chamadas || []).map((c) => [c, c]));
@@ -544,6 +544,10 @@ function Elos({ elos, ir, fechar }) {
   ));
 }
 
+const ROTULO_METODO = {
+  num_contrato: "número do contrato", num_contrato_lai: "número do contrato (LAI)", titulo_cnpj: "título e produtora",
+};
+
 function CorpoFicha({ d, ir, fechar }) {
   const r = d.registro, L = d.ligacoes;
   if (d.entidade === "obras") {
@@ -554,28 +558,42 @@ function CorpoFicha({ d, ir, fechar }) {
       <p className="meta">{(r.tipo || "").toLowerCase()} · lançada em {r.ano ?? "—"} · distribuidora {r.distribuidora || "—"}{r.n_distribuidoras > 1 ? ` (e mais ${r.n_distribuidoras - 1})` : ""}</p>
       <dl className="f"><dt>Público em sala</dt><dd>{nf(r.publico)}</dd><dt>Renda bruta</dt><dd>{mi(r.renda)}</dd>
         <dt>FSA contratado</dt><dd>{mi(r.fsa_contratado)}</dd><dt>FSA liberado</dt><dd>{mi(r.fsa_liberado)}</dd>
-        <dt>Registros de incentivo fiscal</dt><dd>{nf(r.n_incentivos)}</dd></dl>
+        <dt>Registros de incentivo fiscal</dt><dd>{nf(r.n_incentivos)}</dd>
+        {r.direcao && <><dt>Direção</dt><dd>{r.direcao}</dd></>}
+        {r.produtora && <><dt>Produtora majoritária</dt><dd>{r.produtora}</dd></>}
+        {r.max_salas != null && <><dt>Máximo de salas</dt><dd>{nf(r.max_salas)}</dd></>}
+        {r.sessoes != null && <><dt>Sessões, 2018 a 2026</dt><dd>{nf(r.sessoes)}</dd></>}
+        {r.dias_exibicao != null && <><dt>Dias em exibição, 2018 a 2026</dt><dd>{nf(r.dias_exibicao)}</dd></>}</dl>
+      {r.medidas_publico?.length > 0 && <div className="bloco"><h3>Público segundo cada fonte</h3>
+        {r.medidas_publico.map((m) => <Linha key={m.fonte} titulo={m.fonte} sub={`${m.sessoes != null ? "primeira exibição registrada" : "lançamento"}: ${m.ano ?? "—"}${m.renda != null ? ` · renda ${mi(m.renda)}` : ""}`} valor={`${nf(m.publico)} esp.`} />)}
+        <p className="meta">As fontes têm janelas e critérios próprios. A Sonda não soma nem corrige uma pela outra.</p>
+      </div>}
       <div className="bloco"><h3>O investimento retornou?</h3>
         <Linha titulo="Investimento do FSA" sub={`${L.contratos.length} contrato(s), valor liberado`} valor={mi(rt.investimento_liberado)} />
-        <Linha titulo="Renda bruta de bilheteria" sub="ANCINE conj. 28; inclui a parte do exibidor e da distribuidora" valor={mi(rt.renda_bruta)} />
+        <Linha titulo="Devolvido ao FSA, 2016 a 2025" sub="ANCINE, LAI 01481.000708/2026-13; só retornos positivos" valor={rt.devolvido_ao_fsa == null ? "não consta" : mi(rt.devolvido_ao_fsa)} />
+        {rt.taxa_retorno != null && <Linha cls="der" g="◇" titulo="Devolvido ÷ investimento do FSA" sub="derivado; valor liberado" valor={`${nf(rt.taxa_retorno * 100, 1)}%`} />}
+        <Linha titulo="Renda bruta de bilheteria" sub="ANCINE; inclui a parte do exibidor e da distribuidora" valor={mi(rt.renda_bruta)} />
         <Linha cls="der" g="◇" titulo="Renda bruta ÷ FSA" sub="derivado; mede mercado, não reembolso" valor={rt.razao_renda_fsa == null ? "—" : nf(rt.razao_renda_fsa, 2)} />
         <Elos elos={d.elos} ir={ir} fechar={fechar} />
         <Linha titulo="Contexto: retorno de investimentos do FSA, todas as obras" sub={`relatórios de gestão · ${rt.contexto_anual.map((x) => `${x.ano}: ${mi(x.valor)}`).join(" · ")}`} />
       </div>
       <div className="bloco"><h3>Contratos do FSA ligados ({L.contratos.length})</h3>
-        {L.contratos.length ? L.contratos.map((c) => <Linha key={c.id} titulo={<Lk r={c} />} sub={`${c.chamada} · ${c.proponente} · ${c.ano} · ligação por ${c.metodo} (${nf(c.score, 2)})`} valor={mi(c.contratado)} />)
+        {L.contratos.length ? L.contratos.map((c) => <Linha key={c.id} titulo={<Lk r={c} />} sub={`${c.n_contrato || "sem número"} · ${c.chamada} · ${c.proponente} · ${c.ano} · ligação por ${ROTULO_METODO[c.metodo] || c.metodo} (${nf(c.score, 2)})${c.retorno != null ? ` · retorno ao FSA ${mi(c.retorno)}` : ""}`} valor={mi(c.contratado)} />)
           : <p className="meta">Nenhum contrato do FSA ligado com confiança ≥ 0,95.</p>}
       </div>
     </>);
   }
   if (d.entidade === "contratos") return (<>
-    <p className="meta">Contrato do FSA</p>
+    <p className="meta">Contrato do FSA · <span className="mono">{r.n_contrato || "sem número"}</span></p>
     <h2 id="ficha-t">{r.titulo}</h2>
     <p className="meta">{r.chamada} · {r.ano}</p>
     <dl className="f"><dt>Contratado</dt><dd>{mi(r.contratado)}</dd><dt>Liberado</dt><dd>{mi(r.liberado)}</dd>
+      <dt>Retorno ao FSA, 2016 a 2025</dt><dd>{r.retorno == null ? "não consta" : mi(r.retorno)}</dd>
+      {r.taxa_retorno != null && <><dt>Retorno ÷ liberado</dt><dd>{nf(r.taxa_retorno * 100, 1)}%</dd></>}
+      {r.programadora && <><dt>Distribuidora ou programadora</dt><dd>{r.programadora}</dd></>}
       <dt>Proponente</dt><dd>{r.proponente}</dd><dt>CNPJ</dt><dd className="mono">{r.cnpj}</dd><dt>Sede</dt><dd>{r.municipio || "—"} / {r.uf || "—"}</dd></dl>
     <div className="bloco"><h3>Ligações</h3>
-      {L.obra && <Linha titulo={<Lk r={L.obra} />} sub={<>obra pelo CPB <span className="mono">{r.cpb}</span>, método {r.metodo}</>} valor={`${nf(L.obra.publico)} esp.`} />}
+      {L.obra && <Linha titulo={<Lk r={L.obra} />} sub={<>obra pelo CPB <span className="mono">{r.cpb}</span>, por {ROTULO_METODO[r.metodo] || r.metodo}</>} valor={`${nf(L.obra.publico)} esp.`} />}
       {L.agente ? <Linha titulo={<Lk r={L.agente} />} sub="produtora pelo CNPJ, cadastro OCA" valor={`nível ${L.agente.nivel ?? "—"}`} />
         : <Linha cls="aus" g="┄" titulo="Proponente fora do cadastro OCA" valor={<span className="mono">{r.cnpj}</span>} />}
       <Elos elos={d.elos} ir={ir} fechar={fechar} />
