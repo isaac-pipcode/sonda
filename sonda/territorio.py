@@ -108,7 +108,7 @@ def calcular(moeda: str = "real", fsa_con: Optional[sqlite3.Connection] = None,
         "UF é a sede da produtora proponente, não o local de filmagem ou de exibição.",
         f"{sem_uf[0]} contratos (R$ {sem_uf[1] / 1e6:.1f} mi) não têm UF e ficam fora das partes e dos mapas.",
         ("Valores em R$ de 2024 pelo IPCA do ano do DOU, somados de 2009 a 2024."
-         if real else "Valores em R$ correntes, somados de 2009 a 2024: não comparáveis entre anos."),
+         if real else "Valores em R$ correntes, somados de 2009 a 2026: não comparáveis entre anos."),
         "Salas e população vêm do cadastro atual da ANCINE e do IBGE, na tabela de exibição da FSA.",
     ]
     if any(u["verificar"] for u in ufs):

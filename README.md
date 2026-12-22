@@ -139,6 +139,41 @@ Para atualizar: `python3 atualizar_bilheteria.py`, depois
 `sha256sum data/fsa.db > data/fsa.db.sha256`, publicar a base numa nova release
 e trocar `FSA_URL_PADRAO` (em `sonda/config.py`) no mesmo commit do pin.
 
+## Contratos do FSA: número do contrato e vínculo com a obra
+
+Desde dezembro de 2026 o arquivo aberto da ANCINE (`projetos-fsa.csv`, conj. 22) traz o
+número do contrato e vai até 2026. `importar_contratos_fsa.py` refaz a `fato_contrato_serie`
+com uma linha por contrato e guarda todas as linhas originais (contrato × chamada) em
+`fato_contrato_fsa_linha`. O vínculo com a obra segue esta ordem:
+
+| `cpb_metodo` | Confiança | Regra |
+|---|---|---|
+| `num_contrato` | 1,00 | número do contrato na ponte da ANCINE (conj. 11) |
+| `num_contrato_lai` | 1,00 | número do contrato na resposta da LAI, com a mesma produtora (CNPJ) |
+| `titulo_cnpj` | 0,95 | mesmo título e mesma produtora, com um só CPB possível |
+| `titulo_sem_cnpj` · `ambiguo` | 0,60 | outra produtora (homônimo provável) ou mais de um CPB: fora das análises |
+
+O título sozinho deixou de valer como vínculo: na conferência com os contratos numerados,
+título e produtora acertaram 2.208 de 2.230 (99%); título com outra produtora, 5 de 19.
+O retorno da LAI passa a seguir a obra do seu contrato (`vw_retorno_contrato` traz a taxa
+por contrato).
+
+```bash
+python importar_contratos_fsa.py                 # baixa os CSV da ANCINE
+python importar_listagens_ancine.py --listagem LISTAGEM.xlsx --scb SCB.xlsx
+```
+
+Se `importar_retorno_lai.py` for rodado de novo, rode `importar_contratos_fsa.py` em seguida.
+
+## Listagens da ANCINE: três medidas de público
+
+- `fato_lancamento_listagem`: filmes brasileiros lançados de 1995 a 2025 (OCA), com direção,
+  produtoras, UF, máximo de salas, público e renda. Na mesa, acrescenta as obras que o arquivo
+  por distribuidora não traz (`fonte_publico` declara a origem) e a UF das obras sem FSA.
+- `fato_exibicao_scb`: longas exibidos de 04/01/2018 a 13/12/2026 (SCB, por LAI), com público,
+  sessões e dias em exibição.
+- `vw_publico_fontes`: o público das três fontes lado a lado, por CPB, sem soma nem correção.
+
 ## Mesa de recorte (tela inicial)
 
 A tela **Explorar** é a mesa de recorte: parte de uma entidade da `fsa.db`

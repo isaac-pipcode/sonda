@@ -1073,7 +1073,7 @@ function DiferencaFomentoSalas({ ufs, sel, aoSel }) {
       cor={(r) => (r.dif >= 0 ? SERIE.fsa : COR_MENOS)} corSel={S.tinta} rotuloEixo="pontos percentuais"
       rotulo={(r) => `${fmtNum(r.parte_fomento, 1)}% do fomento e ${fmtNum(r.parte_salas, 1)}% das salas: ${r.dif > 0 ? "+" : ""}${fmtNum(r.dif, 1)} pontos`}
       legenda={[sw(SERIE.fsa, "mais fomento que salas"), sw(COR_MENOS, "mais salas que fomento")]}
-      notas={["Parte do fomento do FSA (2009–2024) menos parte das salas do país, em pontos percentuais.",
+      notas={["Parte do fomento do FSA (desde 2009) menos parte das salas do país, em pontos percentuais.",
         "Zero significa que a UF recebe do fomento a mesma parte que tem das salas.",
         "UF do fomento é a sede da produtora proponente, não o local da filmagem."]} />
   );
@@ -1121,7 +1121,7 @@ function Territorio() {
     <div style={{ display: "flex", flexDirection: "column", gap: 28, fontFamily: FONTE_UI }}>
       <TituloTela
         titulo={conc ? <>{conc.ufs.join(" e ")} têm <span style={{ color: S.sinalTxt }}>{fmtNum(conc.parte_salas, 0)}%</span> das salas e <span style={{ color: S.sinalTxt }}>{fmtNum(conc.parte_fomento, 0)}%</span> do fomento</> : "Onde está o fomento e onde estão as salas"}
-        sub="Distribuição do fomento do FSA entre as unidades da federação, de 2009 a 2024, segundo a UF da produtora proponente, comparada à oferta de salas de cinema por habitante. Selecione uma UF para consultar os seus valores.">
+        sub="Distribuição do fomento do FSA entre as unidades da federação, desde 2009, segundo a UF da produtora proponente, comparada à oferta de salas de cinema por habitante. Selecione uma UF para consultar os seus valores.">
         <SeletorMoeda moeda={moeda} aoMudar={setMoeda} />
         <button type="button" style={BTN_LEVE} onClick={() => baixarCSV("sonda_territorio.csv",
           ["uf", "nome", "contratos", `fomento_${unidade}`, "parte_fomento_%", "salas", "parte_salas_%", "populacao", "salas_por_100mil", "fomento_por_habitante_R$", "verificar"],
@@ -1189,11 +1189,14 @@ function Territorio() {
 
 // ============ LIGAÇÕES: do contrato do FSA à obra e à bilheteria ============
 const CHAVES_COLUNAS = ["Tabela", "CNPJ", "CPB", "Nº contrato", "SALIC", "Município", "Ano"];
-// Verificado em 2026-11-02 sobre a fsa.db e o RIDAB@6c5e6ae (docs/RIDAB_INVENTARIO.md).
+// FSA verificada em 2026-12-22; RIDAB em 2026-11-02, RIDAB@6c5e6ae (docs/RIDAB_INVENTARIO.md).
 const CHAVES = [
-  ["■ FSA · contratos", "● sim", null, "○ não", "○ não", "± só nome", "● DOU"],
+  ["■ FSA · contratos", "● sim", null, "● sim", "○ não", "± só nome", "● DOU"],
   ["■ FSA · ponte contrato↔CPB", "○ não", "● sim", "● sim", "○ não", "○ não", "○ não"],
   ["■ FSA · bilheteria (conj. 28)", "● distribuidora", "● sim", "○ não", "○ não", "○ não", "● lançamento"],
+  ["■ FSA · exibições no SCB (LAI)", "○ não", "● sim", "○ não", "○ não", "○ não", "● 1ª exibição"],
+  ["■ FSA · listagem de filmes lançados", "○ não", "● sim", "○ não", "○ não", "○ não", "● lançamento"],
+  ["■ FSA · retorno por contrato (LAI)", "○ não", "● sim", "● sim", "○ não", "○ não", "● 1ª exibição"],
   ["▲ RIDAB · agentes econômicos", "● sim", "○ não", "○ não", "○ não", "● código IBGE", "● registro"],
   ["▲ RIDAB · renúncia fiscal", "● sim", "○ não", "○ não", "● sim", "± só nome", "● aprovação"],
   ["▲ RIDAB · obras com fomento indireto", "○ não", "● sim", "○ não", "● sim", "○ não", "○ não"],
@@ -1302,16 +1305,16 @@ function Ligacoes({ ir }) {
         {d && (
           <>
             <section aria-label="Os três saltos" style={{ display: "flex", flexDirection: "column" }}>
-              <Salto tipo="Etapa 1" titulo="Do contrato à obra" chave="ligados pelo número do contrato ou pelo título">
+              <Salto tipo="Etapa 1" titulo="Do contrato à obra" chave="ligados pelo número do contrato ou por título e produtora">
                 <div style={{ display: "flex", height: 76, border: `2px solid ${S.tinta}` }}>
                   <Segmento peso={seg.seguro.parte} fundo={S.tinta} cor="#FFFFFF" grande={f0(seg.seguro.contratos)} pequeno={`com obra · ${f1(seg.seguro.parte)}%`} />
                   <Segmento peso={Math.max(seg.ambiguo.parte, 0.4)} fundo={`repeating-linear-gradient(135deg, ${S.tinta} 0 2px, ${S.papel} 2px 5px)`} />
                   <Segmento peso={seg.sem_obra.parte} fundo={S.sinal} cor={S.tinta} grande={f0(seg.sem_obra.contratos)} pequeno={`sem obra · ${f1(seg.sem_obra.parte)}%`} />
                 </div>
                 <Notas rotulo="Como a ligação é feita" itens={[
-                  `${f0(nMetodo("num_contrato"))} contratos ligam pelo número do contrato (confiança 1,00) e ${f0(nMetodo("titulo"))} pelo título único (0,95).`,
-                  `Os ${f0(seg.ambiguo.contratos)} de título ambíguo (0,60) ficam fora das análises até triagem manual.`,
-                  `Em R$ mi correntes: com obra ${fmtNum(seg.seguro.valor_mi, 1)}; título ambíguo ${fmtNum(seg.ambiguo.valor_mi, 1)}; sem obra ${fmtNum(seg.sem_obra.valor_mi, 1)}.`,
+                  `${f0(nMetodo("num_contrato") + nMetodo("num_contrato_lai"))} contratos ligam pelo número do contrato (confiança 1,00) e ${f0(nMetodo("titulo_cnpj"))} por título e produtora iguais (0,95).`,
+                  `Os ${f0(seg.ambiguo.contratos)} com vínculo não confirmado (0,60) ficam fora das análises: mesmo título com outra produtora, ou mais de uma obra possível.`,
+                  `Em R$ mi correntes: com obra ${fmtNum(seg.seguro.valor_mi, 1)}; vínculo não confirmado ${fmtNum(seg.ambiguo.valor_mi, 1)}; sem obra ${fmtNum(seg.sem_obra.valor_mi, 1)}.`,
                 ]} />
               </Salto>
 
@@ -1408,7 +1411,7 @@ function Chaves() {
         </table>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "16px 40px" }}>
-        {[["91,5%", "dos contratos do FSA ganham o município da produtora, pelo CNPJ (4.094 de 4.473)."],
+        {[["91,5%", "dos contratos do FSA até 2024 ganham o município da produtora, pelo CNPJ (4.094 de 4.473, base de novembro de 2026)."],
           ["89,1%", "das obras com incentivo fiscal ganham o valor captado, pelo número SALIC (2.780 de 3.120)."]].map(([n, x]) => (
           <div key={n} style={{ flex: "1 1 280px", display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={{ fontFamily: FONTE_NUM, fontSize: 30, fontWeight: 600, lineHeight: 1.05 }}>{n}</span>
@@ -1443,7 +1446,7 @@ function citacao(nome, p) {
 }
 
 const LINK_BASE = {
-  fsa: { href: "https://github.com/isaac-pipcode/sonda/releases/download/fsa.db-2026-11-12/fsa.db", rotulo: "Baixar a base (SQLite, 5 MB)" },
+  fsa: { href: "https://github.com/isaac-pipcode/sonda/releases/download/fsa.db-2026-12-22/fsa.db", rotulo: "Baixar a base (SQLite, 10 MB)" },
   ridab: { href: "https://huggingface.co/datasets/riabr-dados/riab", rotulo: "Abrir no Hugging Face" },
 };
 
