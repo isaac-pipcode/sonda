@@ -172,6 +172,7 @@ describe("correlações do retorno ao FSA", () => {
     await act(async () => { screen.getByRole("button", { name: /^Retorno ao FSA e FSA liberado/ }).click(); });
     expect(screen.getByRole("img", { name: /Dispersão de 3 obras: FSA liberado .* Retorno ao FSA/ })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: /Arábia e Os Farofeiros: taxas de 34,3% e 0,4%/ })).toBeTruthy();
+    expect(screen.getByText(/deve ser lido como indício, não como achado/)).toBeTruthy();
     const variantes = [...screen.getByRole("table", { name: /cada variante/ }).querySelectorAll("tbody th")].map((t) => t.textContent);
     expect(variantes).toEqual([...variantes].sort((a, b) => a.localeCompare(b, "pt-BR")));
   });

@@ -436,7 +436,7 @@ export function CorrelacoesRetorno() {
         {d && (
           <p style={prosa}>
             Nas {nf(d.universo.n)} obras examinadas, a taxa de retorno aumenta com o público ({coef(p.taxa_publico.r)}), e essa associação se mantém positiva em todas as variantes do universo.
-            A associação com o FSA liberado é negativa quando se comparam obras de público equivalente ({coef(p.taxa_fsa_mantido_publico.r)}), mas depende do período e do tratamento das obras sem retorno informado.
+            A associação com o FSA liberado é negativa quando se comparam obras de público equivalente ({coef(p.taxa_fsa_mantido_publico.r)}). Esse valor é um indício, não um achado: depende do período e do tratamento das obras sem retorno informado, e o FSA liberado é também o denominador da taxa.
             Os dados não sustentam a regra geral de que obras com menos FSA e menos público retornam, em proporção, mais ao fundo: isso ocorre em {pct(d.pares_mesmo_ano.parte)} dos pares de obras do mesmo ano.
           </p>
         )}
@@ -463,6 +463,9 @@ export function CorrelacoesRetorno() {
             <p style={prosa}>
               FSA liberado e público crescem juntos ({coef(d.matriz.find((c) => [c.x, c.y].includes("fsa_liberado") && [c.x, c.y].includes("publico"))?.r)}), e por isso o coeficiente simples mistura os dois efeitos.
               Com o público constante, obras com mais FSA liberado devolvem mais em reais ({coef(d.retorno_absoluto.fsa_mantido_publico.r)}), porém menos por real investido: o retorno cresce em proporção menor que o investimento.
+            </p>
+            <p style={prosa}>
+              <strong>Ressalva.</strong> O FSA liberado é o denominador da taxa de retorno, o que por si só tende a produzir correlação negativa entre os dois. O coeficiente de {coef(p.taxa_fsa_mantido_publico.r)} deve ser lido como indício, não como achado.
             </p>
           </Secao>
 
