@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, act, waitFor } from "@testing-library/react";
 import SondaApp from "../../SondaApp.jsx";
 
-const IDS = ["inicio/sonda", "explorar/mesa", "analises/investimento", "analises/retorno", "analises/obras", "analises/fundo", "analises/territorio",
+const IDS = ["inicio/sonda", "explorar/mesa", "analises/investimento", "analises/retorno", "analises/correlacoes", "analises/obras", "analises/fundo", "analises/territorio",
   "analises/telas", "cruzar/series", "cruzar/chaves", "bases/catalogo", "pedidos/fila", "sobre/agregadora"];
 const envelope = (dados) => ({ ok: true, status: 200, json: async () => ({ dados, proveniencia: [], avisos: [], servido_em: "" }) });
 
@@ -143,6 +143,38 @@ describe("retorno ao FSA por filme", () => {
     await act(async () => { resultados.querySelector("button").click(); });
     expect(window.location.hash).toBe("#/analises/retorno?c=B1");
     expect(screen.getByRole("table", { name: /Comparação/ }).textContent).toMatch(/FSA liberado acima de/);
+  });
+});
+
+// ——— correlações do retorno ———
+const C = (r) => ({ n: 40, r, de: r - 0.1, ate: r + 0.1 });
+const COEF = { n: 40, taxa_fsa: C(-0.12), taxa_publico: C(0.36), taxa_fsa_mantido_publico: C(-0.32), taxa_publico_mantido_fsa: C(0.46), taxa_fsa_mantidos_publico_ano: C(-0.27), taxa_publico_mantidos_fsa_ano: C(0.38) };
+const MED = ["fsa_liberado", "max_salas", "publico", "renda", "retorno_fsa", "taxa_retorno"];
+const POS = (a) => Object.fromEntries(MED.map((m) => [m, a]));
+const CORRELACOES = {
+  universo: { n: 3, ano_de: 2016, ano_ate: 2023, ausentes: 2 },
+  obras: [["B1700085300000", "ARÁBIA", 184000, 11565, 0.343], ["B1700611000000", "OS FAROFEIROS", 3092000, 2596209, 0.004], ["B3", "OUTRO", 1e6, 900, 0.05]]
+    .map(([cpb, obra, fsa_liberado, publico, taxa_retorno]) => ({ cpb, obra, ano_lancamento: 2018, fsa_liberado, publico, renda: publico * 14, retorno_fsa: fsa_liberado * taxa_retorno, taxa_retorno, max_salas: 10 })),
+  matriz: MED.flatMap((x, i) => MED.slice(i + 1).map((y) => ({ x, y, ...C(0.3) }))),
+  retorno_absoluto: { fsa_mantido_publico: C(0.29), publico_mantido_fsa: C(0.47) },
+  variantes: { principal: COEF, ausentes_zero: COEF, lancadas_2016_2019: COEF, lancadas_2020_2023: COEF, publico_listagem: COEF, so_vinculo_confirmado: COEF },
+  por_ano: [{ ano: 2018, ...COEF, pares: 200, taxa_maior: 113, parte: 0.565 }], pares_mesmo_ano: { pares: 200, taxa_maior: 91, parte: 0.455 },
+  caso: { ano: 2018, n: 76, obras: [{ cpb: "B1700085300000", posicoes: POS(4) }, { cpb: "B1700611000000", posicoes: POS(68) }] }, ressalvas: ["R."],
+};
+
+describe("correlações do retorno ao FSA", () => {
+  it("mostra a matriz, troca a dispersão pela célula escolhida e apresenta o caso", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url) => envelope(String(url).includes("/api/retorno/correlacoes") ? CORRELACOES : null)));
+    window.location.hash = "/analises/correlacoes";
+    render(<SondaApp />);
+    expect(await screen.findByRole("heading", { level: 2, name: /passa de −0,12 para −0,32/ })).toBeTruthy();
+    expect(screen.getByRole("img", { name: /Dispersão de 3 obras: Público em salas .* Taxa de retorno/ })).toBeTruthy();
+    await act(async () => { screen.getByRole("button", { name: /^Retorno ao FSA e FSA liberado/ }).click(); });
+    expect(screen.getByRole("img", { name: /Dispersão de 3 obras: FSA liberado .* Retorno ao FSA/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: /Arábia e Os Farofeiros: taxas de 34,3% e 0,4%/ })).toBeTruthy();
+    expect(screen.getByText(/deve ser lido como indício, não como achado/)).toBeTruthy();
+    const variantes = [...screen.getByRole("table", { name: /cada variante/ }).querySelectorAll("tbody th")].map((t) => t.textContent);
+    expect(variantes).toEqual([...variantes].sort((a, b) => a.localeCompare(b, "pt-BR")));
   });
 });
 
