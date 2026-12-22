@@ -3,3 +3,5 @@
 pytest>=8.0
 httpx>=0.27  # exigido pelo TestClient do Starlette nos testes de rotas
 openpyxl>=3.1  # planilhas da ANCINE (importar_listagens_ancine.py)
+beautifulsoup4>=4.12  # texto das normas (baixar_textos_legais.py)
+lxml>=5.0

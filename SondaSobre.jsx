@@ -33,6 +33,7 @@ const BASES = [
   ["Filmes brasileiros lançados em salas", "ANCINE, Observatório Brasileiro do Cinema e do Audiovisual, listagem publicada em 03/06/2026", "direção, gênero, produtoras e UF, distribuidora, máximo de salas, público e renda, de 1995 a 2025"],
   ["Incentivo fiscal", "ANCINE, dados abertos, conjunto 10", "projetos de obras apoiados por mecanismos de incentivo, identificados pelo CPB"],
   ["Mapa Cultural", "plataforma pública de agentes e espaços culturais (coleta em preparação)", "agentes, espaços e eventos culturais por município"],
+  ["Marcos legais e institucionais", "seleção e periodização de Lia Bahia; texto das normas obtido do Planalto e da Câmara dos Deputados", "leis, decretos, órgãos, fundos e programas federais do audiovisual, de 1932 a 2026"],
   ["Receitas do FSA", "Relatórios de Gestão do FSA, extraídos por OCR", "receitas anuais por fonte, de 2019 a 2024"],
   ["Retorno ao FSA por contrato", "ANCINE, resposta ao pedido de acesso à informação 01481.000708/2026-13", "retorno de cada contrato de investimento em longa-metragem, de 2016 a 2025"],
   ["RIDAB", "repositório de terceiros com dados oficiais já tratados (ANCINE, IBGE), lido numa revisão fixada", "incentivo fiscal, salas, população e relatórios diários de exibição"],
