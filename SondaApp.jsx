@@ -2,6 +2,7 @@ import React, { Component, useState, useEffect, useCallback, useRef } from "reac
 import { SondaAPI } from "./sonda_api_client";
 import { BuscaGlobal, CSS_MESA, Explorar, Gaveta, Pedidos } from "./SondaMesa.jsx";
 import { RetornoPorFilme } from "./SondaRetorno.jsx";
+import { CorrelacoesRetorno } from "./SondaCorrelacoes.jsx";
 import { Inicio, BarraDeLogos } from "./SondaInicio.jsx";
 import { SeriesCruzadas } from "./SondaCruzar.jsx";
 import { Sobre } from "./SondaSobre.jsx";
@@ -14,6 +15,7 @@ import { Sobre } from "./SondaSobre.jsx";
    0. Início             — apresentação do Observatório (ver SondaInicio.jsx); o logo leva a ela
    1. Explorar           — a mesa de recorte (ver SondaMesa.jsx)
    2. Análises           — investimento × público, retorno ao FSA por obra (SondaRetorno.jsx),
+                           correlações do retorno (SondaCorrelacoes.jsx),
                            desempenho das obras, receitas do FSA, território, do contrato à exibição
    3. Base de Dados      — submenu: catálogo de bases, cruzar bases (SondaCruzar.jsx), pedidos de base
    4. Sobre              — a agregadora, em linguagem técnica (SondaSobre.jsx)
@@ -2117,6 +2119,7 @@ const AREAS = [
   { id: "inicio", rotulo: "Início", oculta: true, telas: [{ id: "sonda", rotulo: "Início", comp: Inicio }] },
   { id: "explorar", rotulo: "Explorar", telas: [{ id: "mesa", rotulo: "Mesa de recorte", comp: Explorar }] },
   { id: "analises", rotulo: "Análises", padrao: "obras", telas: [
+    { id: "correlacoes", rotulo: "Correlações do retorno ao FSA", comp: CorrelacoesRetorno },
     { id: "investimento", rotulo: "Investimento × público", comp: Investimento },
     { id: "retorno", rotulo: "Retorno ao FSA por obra", comp: RetornoPorFilme },
     { id: "obras", rotulo: "Desempenho das obras", comp: PorFilme },

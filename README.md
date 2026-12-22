@@ -239,6 +239,12 @@ possivelmente incompleto; obras com FSA ausentes da planilha tratadas como zero)
 A tela **Análises › Retorno ao FSA por obra** mostra essa leitura, a busca rápida,
 a comparação lado a lado de até seis filmes (o endereço guarda a seleção), a
 dispersão custo × taxa com o público no tamanho do ponto e a tabela com CSV.
+A tela **Análises › Correlações do retorno ao FSA** (`GET /api/retorno/correlacoes`,
+`sonda/correlacoes.py`) traz a matriz de correlações de postos, os coeficientes com a
+outra medida constante (parciais), por ano e por variante do universo, com intervalo de
+95%, e o caso *Arábia* × *Os Farofeiros* com a contagem de pares do mesmo ano. A prosa
+da tela afirma sentidos conferidos por `tests/test_correlacoes.py`: se uma base nova
+derrubar um deles, o teste falha e o texto precisa ser revisto.
 Na mesa, as obras ganham o filtro `retorno=com|sem`, o grupo `porte` e as medidas
 `taxa_retorno` e `retorno`.
 

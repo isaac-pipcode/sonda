@@ -13,7 +13,7 @@ from fastapi.responses import PlainTextResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from . import cruzar, fsa, mesa, retorno
+from . import correlacoes, cruzar, fsa, mesa, retorno
 from .db import connect
 from .provenance import envelope
 
@@ -97,6 +97,17 @@ def retorno_por_obra():
         raise HTTPException(404, "esta versão da base FSA não traz o retorno por obra (LAI)")
     res = retorno.painel()
     return envelope(res, proveniencia=fsa.proveniencia_base(), avisos=res["hipotese"]["ressalvas"])
+
+
+@router.get("/api/retorno/correlacoes")
+def correlacoes_do_retorno():
+    """Correlações de postos entre FSA liberado, público e retorno: simples, parciais, por ano e
+    por variante do universo. 404 se a base não tem a LAI ou a listagem de lançamentos."""
+    _exige_fsa()
+    if not correlacoes.disponivel():
+        raise HTTPException(404, "esta versão da base FSA não traz as tabelas das correlações do retorno")
+    res = correlacoes.calcular()
+    return envelope(res, proveniencia=fsa.proveniencia_base(), avisos=res["ressalvas"])
 
 
 @router.get("/api/cruzar/series")

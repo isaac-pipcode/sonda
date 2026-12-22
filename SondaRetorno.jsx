@@ -19,28 +19,28 @@ import { abrirFicha } from "./SondaMesa.jsx";
    4. Tabela completa, ordenável, com CSV.
 */
 
-const S = {
+export const S = {
   tinta: "#0B0D10", papel: "#FFFFFF", painel: "#F2F3F5", linha: "#D9DCE0", mudo: "#5B6068",
   sinal: "#FF3D2E", sinalTxt: "#C42A1E", sonar: "#00796B", hachura: "#8A909A",
 };
-const FONTE_UI = "'Archivo Variable','Archivo',sans-serif";
-const FONTE_NUM = "'IBM Plex Mono',monospace";
+export const FONTE_UI = "'Archivo Variable','Archivo',sans-serif";
+export const FONTE_NUM = "'IBM Plex Mono',monospace";
 const MAX_COMPARAR = 6;
 const POR_PAGINA = 25;
 
 // ——— formatos ———
-const nf = (v, d = 0) => (v == null || Number.isNaN(Number(v)) ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d }));
-const reais = (v) => {
+export const nf = (v, d = 0) => (v == null || Number.isNaN(Number(v)) ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d }));
+export const reais = (v) => {
   if (v == null) return "—";
   const a = Math.abs(v);
   if (a >= 1e6) return `R$ ${nf(v / 1e6, a >= 1e8 ? 0 : 2)} mi`;
   if (a >= 1e3) return `R$ ${nf(v / 1e3, 0)} mil`;
   return `R$ ${nf(v, 0)}`;
 };
-const pct = (v, d = 1) => (v == null ? "—" : `${nf(v * 100, d)}%`);
-const curto = (v) => (v >= 1e6 ? `${nf(v / 1e6, v >= 1e7 ? 0 : 1)} mi` : v >= 1e3 ? `${nf(v / 1e3, 0)} mil` : nf(v, v < 1 ? 2 : 0));
+export const pct = (v, d = 1) => (v == null ? "—" : `${nf(v * 100, d)}%`);
+export const curto = (v) => (v >= 1e6 ? `${nf(v / 1e6, v >= 1e7 ? 0 : 1)} mi` : v >= 1e3 ? `${nf(v / 1e3, 0)} mil` : nf(v, v < 1 ? 2 : 0));
 // regra da Sonda: listas, menus e seletores em ordem alfabética (rankings dizem o critério)
-const alfa = (a, b) => String(a).localeCompare(String(b), "pt-BR", { sensitivity: "base", numeric: true });
+export const alfa = (a, b) => String(a).localeCompare(String(b), "pt-BR", { sensitivity: "base", numeric: true });
 const semAcento = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 // medidas da comparação e da tabela: [chave, rótulo, formato]
