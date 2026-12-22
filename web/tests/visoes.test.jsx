@@ -3,11 +3,12 @@
 // ou devolve listas vazias, e a visão ativa acompanha o hash da URL.
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, act, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, act, waitFor } from "@testing-library/react";
 import SondaApp from "../../SondaApp.jsx";
+import MARCOS from "../../data/marcos_legais.json";
 
 const IDS = ["inicio/sonda", "explorar/mesa", "analises/investimento", "analises/retorno", "analises/correlacoes", "analises/obras", "analises/fundo", "analises/territorio",
-  "analises/telas", "cruzar/series", "cruzar/chaves", "bases/catalogo", "pedidos/fila", "sobre/agregadora"];
+  "analises/telas", "cruzar/series", "cruzar/chaves", "bases/catalogo", "pedidos/fila", "marcos/cronologia", "sobre/agregadora"];
 const envelope = (dados) => ({ ok: true, status: 200, json: async () => ({ dados, proveniencia: [], avisos: [], servido_em: "" }) });
 
 beforeEach(() => { window.scrollTo = () => {}; window.location.hash = ""; });
@@ -212,12 +213,12 @@ describe("séries cruzadas", () => {
 });
 
 describe("menu principal", () => {
-  it("segue a ordem Explorar, Análises, Base de Dados, Sobre", () => {
+  it("segue a ordem Explorar, Análises, Base de Dados, Marcos legais, Sobre", () => {
     vi.stubGlobal("fetch", vi.fn(async () => envelope(null)));
     render(<SondaApp />);
     const nav = document.querySelector("nav[aria-label=Principal]");
     expect([...nav.querySelectorAll(":scope > button, :scope > div > button")].map((b) => b.textContent.replace("▾", "").trim()))
-      .toEqual(["Explorar", "Análises", "Base de Dados", "Sobre"]);
+      .toEqual(["Explorar", "Análises", "Base de Dados", "Marcos legais", "Sobre"]);
   });
 
   it("a página Sobre nomeia quem desenvolve a agregadora", () => {
@@ -226,5 +227,48 @@ describe("menu principal", () => {
     render(<SondaApp />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sobre a agregadora");
     expect(document.body.textContent).toMatch(/Isaac Pipano e Lia Bahia/);
+  });
+});
+
+describe("marcos legais", () => {
+  const abrir = (q = "") => { window.location.hash = `/marcos/cronologia${q}`; render(<SondaApp />); };
+
+  it("todo marco da cronologia dá acesso a uma fonte oficial", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => envelope(null)));
+    abrir();
+    const itens = [...document.querySelectorAll("article.marco")];
+    expect(itens.length).toBe(MARCOS.marcos.length);
+    itens.forEach((el) => expect(el.querySelector("a[href^=http]")).not.toBeNull());
+  });
+
+  it("busca pelo número da norma, com ou sem ponto", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => envelope(null)));
+    abrir();
+    for (const q of ["12.485", "12485"]) {
+      fireEvent.change(screen.getByRole("searchbox", { name: /número da norma/ }), { target: { value: q } });
+      expect([...document.querySelectorAll("article.marco")].map((e) => e.id)).toEqual(["marco-seac", "marco-cotas-2024"]); // a Lei 14.815 altera a 12.485
+    }
+  });
+
+  it("a leitura do ano informa os órgãos existentes", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => envelope(null)));
+    abrir();
+    fireEvent.change(screen.getByRole("slider", { name: "Ano da leitura" }), { target: { value: "1980" } });
+    expect(document.querySelector("[aria-live=polite]").textContent).toMatch(/em 1980: Conselho Nacional de Cinema \(Concine\) e Embrafilme\./);
+  });
+
+  it("abre o texto da norma, com os trechos riscados, e volta ao marco", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ portal: "planalto", fonte: "https://www.planalto.gov.br/x", obtido_em: "2026-12-22", paragrafos: [["Art. 1º Fica ", { r: "revogado" }]] }) })));
+    abrir("?norma=lei-8685-1993&marco=lei-audiovisual");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Lei nº 8.685, de 20 de julho de 1993");
+    expect((await screen.findByText("revogado")).tagName).toBe("S");
+    await act(async () => { screen.getByRole("button", { name: "Voltar à cronologia" }).click(); });
+    expect(window.location.hash).toBe("#/marcos/cronologia?marco=lei-audiovisual");
+  });
+
+  it("se o texto não abre, encaminha à fonte oficial", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 404 })));
+    abrir("?norma=lei-8685-1993");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/fonte oficial/);
   });
 });

@@ -6,6 +6,7 @@ import { CorrelacoesRetorno } from "./SondaCorrelacoes.jsx";
 import { Inicio, BarraDeLogos } from "./SondaInicio.jsx";
 import { SeriesCruzadas } from "./SondaCruzar.jsx";
 import { Sobre } from "./SondaSobre.jsx";
+import { MarcosLegais } from "./SondaMarcos.jsx";
 
 /*
   SONDA — interface (Observatório de Dados e Políticas do Audiovisual, UFF)
@@ -18,7 +19,8 @@ import { Sobre } from "./SondaSobre.jsx";
                            correlações do retorno (SondaCorrelacoes.jsx),
                            desempenho das obras, receitas do FSA, território, do contrato à exibição
    3. Base de Dados      — submenu: catálogo de bases, cruzar bases (SondaCruzar.jsx), pedidos de base
-   4. Sobre              — a agregadora, em linguagem técnica (SondaSobre.jsx)
+   4. Marcos legais      — cronologia e texto das normas (SondaMarcos.jsx)
+   5. Sobre              — a agregadora, em linguagem técnica (SondaSobre.jsx)
 
   Regras de tela: gráfico antes de texto; ressalvas a um clique de cada número
   (nunca suprimidas); todo gráfico tem download. A API traz `proveniencia` em
@@ -2133,14 +2135,16 @@ const AREAS = [
   ] },
   { id: "bases", rotulo: "Catálogo de bases", grupo: "dados", telas: [{ id: "catalogo", rotulo: "Catálogo de bases", comp: Catalogo }] },
   { id: "pedidos", rotulo: "Pedidos de base", grupo: "dados", telas: [{ id: "fila", rotulo: "Fila", comp: Pedidos }] },
+  { id: "marcos", rotulo: "Marcos legais", telas: [{ id: "cronologia", rotulo: "Cronologia", comp: MarcosLegais }] },
   { id: "sobre", rotulo: "Sobre", telas: [{ id: "agregadora", rotulo: "Sobre", comp: Sobre }] },
 ];
 // menu principal, na ordem definida pela coordenação (não alfabética): Explorar, Análises,
-// Base de Dados (só abre o submenu; os itens dele seguem a ordem alfabética) e Sobre.
+// Base de Dados (só abre o submenu; os itens dele seguem a ordem alfabética), Marcos legais e Sobre.
 const MENU = [
   { id: "explorar" },
   { id: "analises" },
   { grupo: "dados", rotulo: "Base de Dados" },
+  { id: "marcos" },
   { id: "sobre" },
 ];
 // endereços antigos (#/painel…) continuam valendo.
