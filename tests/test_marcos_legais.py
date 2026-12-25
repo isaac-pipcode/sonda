@@ -43,3 +43,26 @@ def test_confere_rejeita_pagina_de_outra_norma():
     assert btl.confere(n, [["LEI Nº 8.685, DE 20 DE JULHO DE 1993." + "x" * 400]])
     assert not btl.confere(n, [["LEI Nº 18.685, DE 20 DE JULHO DE 1993." + "x" * 400]])
     assert not btl.confere(n, [["Página não encontrada"]])
+
+
+def test_relacoes_versionadas_sao_as_do_texto():
+    """O JSON publicado é o que o script gera hoje, sempre da norma posterior para a anterior."""
+    import gerar_relacoes_normas as grn
+
+    relacoes = grn.gerar()
+    assert json.loads(grn.DESTINO.read_text(encoding="utf-8")) == relacoes
+    data = {n["id"]: n["data"] for n in BASE["normas"]}
+    assert all(data[r["de"]] >= data[r["para"]] and r["trecho"] for r in relacoes)
+    tipo = {(r["de"], r["para"]): r["tipo"] for r in relacoes}
+    assert tipo["lei-11437-2006", "mpv-2228-1-2001"] == "altera"
+    assert tipo["lei-8029-1990", "mpv-151-1990"] == "converte"
+    assert tipo["dec-11525-2023", "lcp-195-2022"] == "regulamenta"
+    assert tipo["dec-77299-1976", "lei-6281-1975"] == "cita"
+
+
+def test_mencao_nao_confunde_artigo_com_norma():
+    import gerar_relacoes_normas as grn
+
+    n = {"numero": "43", "data": "1966-11-18"}
+    assert not list(grn.mencoes("Art. 43. Fica mantida a Biblioteca Nacional.", n))
+    assert len(list(grn.mencoes("Revogado pelo Decreto-Lei nº 43, de 1966", n))) == 1
