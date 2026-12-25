@@ -275,9 +275,9 @@ describe("marcos legais", () => {
   it("nas relações, escolher uma norma mostra o que ela altera, com o trecho", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => envelope(null)));
     window.location.hash = "/marcos/relacoes";
-    // o jsdom emite o hashchange com atraso; se chegasse depois do clique, a tela seria remontada
-    await new Promise((r) => { window.addEventListener("hashchange", r, { once: true }); });
     render(<SondaApp />);
+    // o jsdom emite com atraso os hashchange do beforeEach e deste teste, e cada um remonta a tela
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
     const painel = screen.getByRole("complementary", { name: "Norma escolhida" });
     expect(painel.textContent).toMatch(/Medida Provisória nº 2\.228-1.*Alterada ou revogada por/);
     await act(async () => { screen.getByRole("button", { name: /2024\s*Lei nº 14\.815/ }).click(); });
