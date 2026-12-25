@@ -8,7 +8,7 @@ import SondaApp from "../../SondaApp.jsx";
 import MARCOS from "../../data/marcos_legais.json";
 
 const IDS = ["inicio/sonda", "explorar/mesa", "analises/investimento", "analises/retorno", "analises/correlacoes", "analises/obras", "analises/fundo", "analises/territorio",
-  "analises/telas", "cruzar/series", "cruzar/chaves", "bases/catalogo", "pedidos/fila", "marcos/cronologia", "sobre/agregadora"];
+  "analises/telas", "cruzar/series", "cruzar/chaves", "bases/catalogo", "pedidos/fila", "marcos/cronologia", "marcos/relacoes", "sobre/agregadora"];
 const envelope = (dados) => ({ ok: true, status: 200, json: async () => ({ dados, proveniencia: [], avisos: [], servido_em: "" }) });
 
 beforeEach(() => { window.scrollTo = () => {}; window.location.hash = ""; });
@@ -262,7 +262,7 @@ describe("marcos legais", () => {
     abrir("?norma=lei-8685-1993&marco=lei-audiovisual");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Lei nº 8.685, de 20 de julho de 1993");
     expect((await screen.findByText("revogado")).tagName).toBe("S");
-    await act(async () => { screen.getByRole("button", { name: "Voltar à cronologia" }).click(); });
+    await act(async () => { screen.getByRole("button", { name: "Voltar à linha do tempo" }).click(); });
     expect(window.location.hash).toBe("#/marcos/cronologia?marco=lei-audiovisual");
   });
 
@@ -270,5 +270,18 @@ describe("marcos legais", () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 404 })));
     abrir("?norma=lei-8685-1993");
     expect((await screen.findByRole("alert")).textContent).toMatch(/fonte oficial/);
+  });
+
+  it("nas relações, escolher uma norma mostra o que ela altera, com o trecho", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => envelope(null)));
+    window.location.hash = "/marcos/relacoes";
+    render(<SondaApp />);
+    const painel = screen.getByRole("complementary", { name: "Norma escolhida" });
+    expect(painel.textContent).toMatch(/Medida Provisória nº 2\.228-1.*Alterada ou revogada por/);
+    await act(async () => { screen.getByRole("button", { name: /2024\s*Lei nº 14\.815/ }).click(); });
+    expect(painel.textContent).toMatch(/Altera ou revoga.*2\.228-1.*12\.485.*31 de dezembro de 2038/);
+    expect(window.location.hash).toBe("#/marcos/relacoes?ver=lei-14815-2024");
+    fireEvent.click(screen.getByRole("checkbox", { name: /Altera ou revoga/ }));
+    expect(painel.textContent).toMatch(/Sem relação exibida/);
   });
 });
