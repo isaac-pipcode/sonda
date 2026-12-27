@@ -131,6 +131,12 @@ def health():
         raise HTTPException(503, f"banco indisponível: {type(e).__name__}")
 
 
+# Lotes sintéticos do seed (fixtures/), usados só em teste: nunca aparecem como base da Sonda.
+FAC_SIMILE = "fac-símile%"
+SEM_FAC_SIMILE = ("NOT EXISTS (SELECT 1 FROM snapshot s WHERE s.instancia_versao LIKE %(fac)s "
+                  "AND position(s.snapshot_id::text in {coluna}::text) > 0)")
+
+
 # ── catálogo: as bases lado a lado, na língua própria (porosidade ontológica) ─
 @app.get("/api/catalogo")
 def catalogo():
@@ -139,17 +145,19 @@ def catalogo():
             """
             SELECT base, entidade, COUNT(*) AS n,
                    MAX(criado_em) AS ultimo_registro
-            FROM raw_record
+            FROM raw_record r
+            WHERE NOT EXISTS (SELECT 1 FROM snapshot s
+                              WHERE s.snapshot_id = r.snapshot_id AND s.instancia_versao LIKE %s)
             GROUP BY base, entidade
             ORDER BY base, entidade
-            """
+            """, (FAC_SIMILE,)
         ).fetchall()
         snaps = conn.execute(
             """
             SELECT snapshot_id, fonte, instancia_versao, entidade, capturado_em,
                    fixity, politica_retencao
-            FROM snapshot ORDER BY capturado_em DESC
-            """
+            FROM snapshot WHERE COALESCE(instancia_versao, '') NOT LIKE %s ORDER BY capturado_em DESC
+            """, (FAC_SIMILE,)
         ).fetchall()
 
     # proveniência POR base (lado a lado, não fundida — incomensurabilidade).
@@ -222,8 +230,9 @@ def raw(base: str, entidade: Optional[str] = None, limite: int = 50, pagina: int
     limite = max(1, min(limite, 500))
     offset = (max(1, pagina) - 1) * limite
     with connect() as conn:
-        sql = "SELECT id, entidade, nativo, proveniencia FROM raw_record WHERE base = %s"
-        params: list = [base]
+        sql = ("SELECT id, entidade, nativo, proveniencia FROM raw_record r WHERE base = %s AND NOT EXISTS "
+               "(SELECT 1 FROM snapshot s WHERE s.snapshot_id = r.snapshot_id AND s.instancia_versao LIKE %s)")
+        params: list = [base, FAC_SIMILE]
         if entidade:
             sql += " AND entidade = %s"
             params.append(entidade)
@@ -250,7 +259,7 @@ def snapshots():
                       fixity, politica_retencao,
                       CASE WHEN jsonb_typeof(carga) = 'array'
                            THEN jsonb_array_length(carga) END AS n
-               FROM snapshot ORDER BY capturado_em DESC"""
+               FROM snapshot WHERE COALESCE(instancia_versao, '') NOT LIKE %s ORDER BY capturado_em DESC""", (FAC_SIMILE,)
         ).fetchall()
     dados = [
         {
@@ -465,7 +474,8 @@ def listar_cruzamentos():
             """SELECT c.id, c.nome, c.autor, c.versao_regra, c.derivado_de,
                       COUNT(e.id) AS execucoes
                FROM cruzamento c LEFT JOIN execucao e ON e.cruzamento_id = c.id
-               GROUP BY c.id ORDER BY c.criado_em"""
+               WHERE """ + SEM_FAC_SIMILE.format(coluna="c.receita") + """
+               GROUP BY c.id ORDER BY c.criado_em""", {"fac": FAC_SIMILE}
         ).fetchall()
     dados = [
         {
@@ -653,7 +663,8 @@ def listar_percursos():
             """SELECT p.id, p.nome, p.autor, p.versao_regra, p.derivado_de,
                       COUNT(e.id) AS execucoes
                FROM percurso p LEFT JOIN execucao_percurso e ON e.percurso_id = p.id
-               GROUP BY p.id ORDER BY p.criado_em"""
+               WHERE """ + SEM_FAC_SIMILE.format(coluna="p.definicao") + """
+               GROUP BY p.id ORDER BY p.criado_em""", {"fac": FAC_SIMILE}
         ).fetchall()
     dados = [
         {"id": str(r["id"]), "nome": r["nome"], "autor": r["autor"],

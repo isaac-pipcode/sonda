@@ -91,15 +91,10 @@ def carregar(con: Optional[sqlite3.Connection] = None, versao: Optional[str] = N
     return _montar(con, versao or "teste")
 
 
+# mesmos rótulos gravados por compor_publico.py em fato_bilheteria.fonte_publico
 FONTE_DISTRIBUIDORAS = "Lançamentos por distribuidora (ANCINE conj. 28)"
 FONTE_LISTAGEM = "Listagem de filmes lançados, 1995–2025 (OCA/ANCINE)"
 FONTE_SCB = "SCB, sessões de 2018 a 2026 (ANCINE, por LAI)"
-
-
-def _tipo(genero: Optional[str]) -> Optional[str]:
-    """Gênero da listagem na grafia do arquivo por distribuidora."""
-    g = (genero or "").upper() or None
-    return "VÍDEOMUSICAL" if g == "VIDEOMUSICAL" else g
 
 
 def _uf_listagem(lst: Optional[dict]) -> Optional[str]:
@@ -152,18 +147,15 @@ def _montar(con: sqlite3.Connection, versao: str) -> Dados:
                            "max_salas, publico, renda FROM fato_lancamento_listagem WHERE cpb IS NOT NULL")}
     scb = {r[0]: {"ano": r[1], "publico": r[2], "sessoes": r[3], "dias": r[4]}
            for r in q("SELECT cpb, ano_primeira_exibicao, publico, sessoes, dias_exibicao FROM fato_exibicao_scb")}
-    # Universo: as obras do arquivo por distribuidora e, ao lado, as que só a listagem 1995–2025 traz
-    # (quase todas anteriores a 2009). `fonte_publico` diz de onde vêm público e renda de cada linha.
-    lancadas = [(*r, FONTE_DISTRIBUIDORAS) for r in q(
-        "SELECT cpb, titulo, ano_lancamento, tipo_obra, publico, renda, distribuidora, n_distribuidoras "
-        "FROM fato_bilheteria WHERE cpb IS NOT NULL")]
-    ja = {r[0] for r in lancadas}
-    lancadas += [(k, v["titulo"].upper(), v["ano"], _tipo(v["genero"]), v["publico"], v["renda"],
-                  v["distribuidora"], None, FONTE_LISTAGEM) for k, v in listagem.items() if k not in ja]
+    dist = {r[0]: {"ano": r[1], "publico": r[2], "renda": r[3]} for r in q(
+        "SELECT cpb, ano_lancamento, publico, renda FROM fato_bilheteria_distribuidora WHERE principal = 1")}
+    # Universo: uma linha por obra, com público, renda e ano da fonte principal (`fonte_publico`, ver compor_publico.py).
+    lancadas = q("SELECT cpb, titulo, ano_lancamento, tipo_obra, publico, renda, distribuidora, n_distribuidoras, fonte_publico "
+                 "FROM fato_bilheteria")
 
     obras = []
-    for r in sorted(lancadas):
-        lst, exib = listagem.get(r[0]), scb.get(r[0])
+    for r in sorted(lancadas, key=lambda r: r[0]):
+        lst, exib, dis = listagem.get(r[0]), scb.get(r[0]), dist.get(r[0])
         cs = por_cpb.get(r[0], [])
         contratado = sum(c["contratado"] or 0 for c in cs) if cs else None
         liberado = sum(c["liberado"] or 0 for c in cs) if cs else None
@@ -177,7 +169,7 @@ def _montar(con: sqlite3.Connection, versao: str) -> Dados:
             # UF da obra = sede do proponente do primeiro contrato; sem FSA, a da primeira produtora majoritária da listagem
             "uf": ufs[0] if ufs else _uf_listagem(lst),
             "medidas_publico": [m for m in (
-                {"fonte": FONTE_DISTRIBUIDORAS, "ano": r[2], "publico": r[4], "renda": r[5]} if r[8] == FONTE_DISTRIBUIDORAS else None,
+                {"fonte": FONTE_DISTRIBUIDORAS, **dis} if dis else None,
                 {"fonte": FONTE_LISTAGEM, "ano": lst["ano"], "publico": lst["publico"], "renda": lst["renda"],
                  "max_salas": lst["max_salas"]} if lst else None,
                 {"fonte": FONTE_SCB, "ano": exib["ano"], "publico": exib["publico"], "renda": None,
@@ -268,8 +260,8 @@ def _taxa_agregada(L: list[dict]) -> Optional[float]:
 
 # Cortes do agrupamento "porte" (FSA liberado × público): medianas arredondadas das obras do teste da
 # hipótese (2016–2023, retorno informado, investimento ligado), ver sonda/retorno.py.
-CORTE_LIBERADO = 1_050_000
-CORTE_PUBLICO = 2_800
+CORTE_LIBERADO = 1_100_000
+CORTE_PUBLICO = 2_600
 
 
 def _porte(r: dict) -> str:
@@ -278,7 +270,7 @@ def _porte(r: dict) -> str:
         return "sem FSA liberado"
     inv = "acima de" if r["fsa_liberado"] > CORTE_LIBERADO else "até"
     pub = "acima de" if (r.get("publico") or 0) > CORTE_PUBLICO else "até"
-    return f"FSA liberado {inv} R$ 1,05 mi · público {pub} 2.800"
+    return f"FSA liberado {inv} R$ 1,1 mi · público {pub} 2.600"
 
 
 def _razao_agregada(L: list[dict]) -> Optional[float]:
@@ -304,7 +296,7 @@ ENT: dict[str, Entidade] = {
              "rotulo": "ligados a uma obra", "formato": "pct"}],
         lambda L, D: [
             _faixa("FSA · contratos", "a base desta entidade", "—", len(L), len(L)),
-            _faixa("Obras lançadas em sala", "ANCINE conj. 28 e listagem 1995–2025, confiança ≥ 0,95",
+            _faixa("Obras lançadas em sala", "ANCINE (OCA, SCB e conj. 28), confiança ≥ 0,95",
                    "nº contrato → CPB", sum(1 for r in L if r["cpb"] in D.obra_por), len(L)),
             _faixa("Produtoras registradas", "OCA · cadastro de agentes da ANCINE", "CNPJ",
                    sum(1 for r in L if r["cnpj"] in D.agente_por), len(L)),
@@ -321,7 +313,7 @@ ENT: dict[str, Entidade] = {
         ("fato_contrato_serie", "vw_retorno_contrato"),
     ),
     "obras": Entidade(
-        "Obras", "obra", "obras", "Obras lançadas em sala, 1995–2026 (ANCINE conj. 28 e listagem OCA)",
+        "Obras", "obra", "obras", "Obras lançadas em sala, 1995–2026 (ANCINE: OCA, SCB e conj. 28)",
         ("uf", "anos", "tipo", "fomento", "retorno", "texto"),
         (("titulo", "Obra"), ("direcao", "Direção"), ("ano", "Lançamento"), ("tipo", "Tipo"), ("uf", "UF"), ("max_salas", "Máx. de salas"),
          ("publico", "Público"), ("renda", "Renda bruta (R$)"),
@@ -362,9 +354,11 @@ ENT: dict[str, Entidade] = {
          "A razão renda ÷ FSA é um indicador de mercado, não de reembolso.",
          "A UF da obra é a da sede do proponente do contrato do FSA; nas obras sem FSA, a da primeira produtora majoritária "
          "na listagem da ANCINE.",
-         "Público e renda vêm do arquivo de lançamentos por distribuidora; nas obras que ele não traz (quase todas anteriores a "
-         "2009), vêm da listagem de filmes lançados. A ficha mostra as medidas de cada fonte lado a lado, sem correção.",
-         "Filme antigo relançado pode aparecer com o ano e o público do relançamento no arquivo por distribuidora.",
+         "Público, renda e ano de lançamento vêm da listagem pública de filmes lançados (OCA/ANCINE, 1995–2025). Nos lançamentos "
+         "de 2026, o público vem do SCB (ANCINE, por LAI), que não informa renda; na falta de ambos, vale o arquivo da ANCINE por "
+         "distribuidora. A ficha mostra as medidas de cada fonte lado a lado.",
+         "Na listagem, lançamentos do fim de 2025 podem ter só parte do público: O Agente Secreto tem 1.063.684 espectadores, "
+         "contra 2.477.348 no arquivo por distribuidora.",
          "Retorno ao FSA: ANCINE, LAI 01481.000708/2026-13, de 01/01/2016 a 31/12/2025. Só constam contratos com "
          "retorno positivo; obra sem valor = 'não consta', não zero comprovado. O retorno inclui receitas fora das salas.",
          "Retorno ÷ FSA = retorno ÷ FSA liberado na obra; obras recentes tiveram menos tempo para retornar.",

@@ -158,7 +158,7 @@ const CORRELACOES = {
     .map(([cpb, obra, fsa_liberado, publico, taxa_retorno]) => ({ cpb, obra, ano_lancamento: 2018, fsa_liberado, publico, renda: publico * 14, retorno_fsa: fsa_liberado * taxa_retorno, taxa_retorno, max_salas: 10 })),
   matriz: MED.flatMap((x, i) => MED.slice(i + 1).map((y) => ({ x, y, ...C(0.3) }))),
   retorno_absoluto: { fsa_mantido_publico: C(0.29), publico_mantido_fsa: C(0.47) },
-  variantes: { principal: COEF, ausentes_zero: COEF, lancadas_2016_2019: COEF, lancadas_2020_2023: COEF, publico_listagem: COEF, so_vinculo_confirmado: COEF },
+  variantes: { principal: COEF, ausentes_zero: COEF, lancadas_2016_2019: COEF, lancadas_2020_2023: COEF, publico_distribuidora: COEF, so_vinculo_confirmado: COEF },
   por_ano: [{ ano: 2018, ...COEF, pares: 200, taxa_maior: 113, parte: 0.565 }], pares_mesmo_ano: { pares: 200, taxa_maior: 91, parte: 0.455 },
   caso: { ano: 2018, n: 76, obras: [{ cpb: "B1700085300000", posicoes: POS(4) }, { cpb: "B1700611000000", posicoes: POS(68) }] }, ressalvas: ["R."],
 };

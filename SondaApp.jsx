@@ -1197,7 +1197,7 @@ const CHAVES_COLUNAS = ["Tabela", "CNPJ", "CPB", "Nº contrato", "SALIC", "Munic
 const CHAVES = [
   ["■ FSA · contratos", "● sim", null, "● sim", "○ não", "± só nome", "● DOU"],
   ["■ FSA · ponte contrato↔CPB", "○ não", "● sim", "● sim", "○ não", "○ não", "○ não"],
-  ["■ FSA · bilheteria (conj. 28)", "● distribuidora", "● sim", "○ não", "○ não", "○ não", "● lançamento"],
+  ["■ FSA · lançamentos por distribuidora", "● distribuidora", "● sim", "○ não", "○ não", "○ não", "● lançamento"],
   ["■ FSA · exibições no SCB (LAI)", "○ não", "● sim", "○ não", "○ não", "○ não", "● 1ª exibição"],
   ["■ FSA · listagem de filmes lançados", "○ não", "● sim", "○ não", "○ não", "○ não", "● lançamento"],
   ["■ FSA · retorno por contrato (LAI)", "○ não", "● sim", "● sim", "○ não", "○ não", "● 1ª exibição"],
@@ -1450,7 +1450,7 @@ function citacao(nome, p) {
 }
 
 const LINK_BASE = {
-  fsa: { href: "https://github.com/isaac-pipcode/sonda/releases/download/fsa.db-2026-12-22/fsa.db", rotulo: "Baixar a base (SQLite, 10 MB)" },
+  fsa: { href: "https://github.com/isaac-pipcode/sonda/releases/download/fsa.db-2026-12-25/fsa.db", rotulo: "Baixar a base (SQLite, 10 MB)" },
   ridab: { href: "https://huggingface.co/datasets/riabr-dados/riab", rotulo: "Abrir no Hugging Face" },
 };
 
@@ -1473,7 +1473,7 @@ function BaseCatalogo({ b, snaps }) {
       <p style={{ margin: 0, fontSize: 15, lineHeight: 1.45 }}>{DESCRICAO_BASE[b.base] || ""}</p>
       <p style={{ margin: 0, display: "flex", alignItems: "baseline", gap: 8 }}>
         <span style={{ fontFamily: FONTE_NUM, fontSize: 26, fontWeight: 600, lineHeight: 1 }}>{fmtNum(b.n_registros, 0)}</span>
-        <span style={{ fontSize: 14.5, color: S.mudo }}>{b.unidade_registro || "registros"}{(b.base === "mapa_cultural" || b.base === "oca") && b.n_registros <= 20 ? " (amostra de exemplo)" : ""}</span>
+        <span style={{ fontSize: 14.5, color: S.mudo }}>{b.unidade_registro || "registros"}</span>
       </p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginTop: "auto" }}>
         <a href={link.href} target="_blank" rel="noreferrer" style={{ ...BTN_LEVE, display: "inline-flex", alignItems: "center", textDecoration: "none", background: S.tinta, color: S.papel }}>{link.rotulo}</a>

@@ -15,21 +15,41 @@ def test_inventario_lista_tabelas_e_visoes():
     # núcleos esperados da base
     assert "fato_contrato_serie" in nomes
     assert "vw_serie_fomento_mercado" in nomes
-    # a visão pareada tem 770 obras na base de 2026-12-09 (749 na de 2026-10) e 1.156 na de 2026-12-22
+    # a visão pareada tem 770 obras na base de 2026-12-09 (749 na de 2026-10), 1.156 na de 2026-12-22 e
+    # 1.178 na de 2026-12-25, com as obras que só a listagem do OCA traz
     vw = next(i for i in inv if i["nome"] == "vw_serie_fomento_mercado")
-    assert vw["registros"] == 1156
+    assert vw["registros"] == 1178
 
 
-def test_bilheteria_usa_a_distribuidora_principal():
-    """Regressão: a base anterior guardava a linha menor (738 espectadores de uma sala)."""
+def test_publico_principal_segue_a_regra_das_fontes():
+    """OCA até 2025; SCB (sem renda) em 2026; a linha principal da distribuidora segue registrada à parte."""
     con = fsa._conn_sqlite()
     try:
-        pub, dist, n = con.execute("SELECT publico, distribuidora, n_distribuidoras FROM fato_bilheteria "
-                                   "WHERE cpb = 'B2400324700000'").fetchone()
-        linhas = con.execute("SELECT COUNT(*) FROM fato_bilheteria_distribuidora WHERE cpb = 'B2400324700000'").fetchone()[0]
+        obra = lambda cpb: tuple(con.execute("SELECT publico, ano_lancamento, renda IS NULL FROM fato_bilheteria WHERE cpb = ?",  # noqa: E731
+                                             (cpb,)).fetchone())
+        titulo = lambda t: con.execute("SELECT cpb FROM fato_bilheteria WHERE titulo = ?", (t,)).fetchone()[0]  # noqa: E731
+        assert obra("B2400324700000") == (5710893, 2024, 0)                  # Ainda Estou Aqui
+        assert obra(titulo("O QUATRILHO"))[:2] == (1117644, 1995)            # antes: 512, do relançamento de 2025
+        assert obra(titulo("OS FAROFEIROS 3")) == (1063012, 2026, 1)         # antes: 301
+        dist = [r[0] for r in con.execute("SELECT publico FROM fato_bilheteria_distribuidora WHERE cpb = 'B2400324700000' "
+                                          "ORDER BY principal DESC")]
+        assert dist == [5856874, 738]
     finally:
         con.close()
-    assert pub == 5856874 and dist.startswith("COLUMBIA") and n == 2 and linhas == 2
+
+
+def test_correcoes_da_auditoria_de_dezembro():
+    con = fsa._conn_sqlite()
+    try:
+        um = lambda sql: con.execute(sql).fetchone()[0]  # noqa: E731
+        assert um("SELECT SUM(valor) FROM fato_receita WHERE ano = 2022") == pytest.approx(1075804543.12)
+        assert um("SELECT SUM(valor) FROM fato_agregado_anual") == 923982648
+        assert um("SELECT valor FROM fato_agregado_anual WHERE uf = 'BA' AND ano = 2015") == 7468708
+        assert um("SELECT populacao FROM fato_exibicao_uf WHERE uf = 'RO'") > 2 * um("SELECT populacao FROM fato_exibicao_uf WHERE uf = 'RR'")
+        assert um("SELECT COUNT(*) FROM fato_contrato_serie WHERE n_contrato IN ('PR-04.948', 'PR-05.714', 'PR-05.042', 'DG-01.537') "
+                  "AND cpb IS NOT NULL") == 0
+    finally:
+        con.close()
 
 
 def test_dicionario_traz_ressalvas():

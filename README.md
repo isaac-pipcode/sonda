@@ -135,8 +135,18 @@ vezes), e `fato_bilheteria_distribuidora` guarda todas as linhas, com `principal
 marcando a usada. A versão anterior da base escolhia às vezes a linha menor
 (ex.: *Ainda Estou Aqui* com 738 espectadores de uma sala, em vez de 5,86 mi).
 
+**Público principal (regra de 25/12/2026).** Com três fontes da ANCINE para o mesmo dado,
+`compor_publico.py` escolhe uma por obra e grava a origem em `fonte_publico`: a listagem
+pública do OCA (1995–2025); nos lançamentos de 2026, que ela não cobre, o SCB (por LAI, sem
+renda); na falta de ambos, a linha principal do arquivo por distribuidora. As três medidas
+seguem lado a lado em `vw_publico_fontes` e na ficha da obra.
+
+**População dos municípios.** `importar_populacao_ibge.py` liga município e UF ao código do
+IBGE (SIDRA, tabela 6579). As correções da auditoria de 25/12/2026 estão em `corrigir_base.py`;
+`gerar_dicionario.py` refaz `docs/data_dictionary.md` a partir dos metadados da base.
+
 Para atualizar: `python3 atualizar_bilheteria.py`, depois
-`sha256sum data/fsa.db > data/fsa.db.sha256`, publicar a base numa nova release
+`cd data && sha256sum fsa.db > fsa.db.sha256`, publicar a base numa nova release
 e trocar `FSA_URL_PADRAO` (em `sonda/config.py`) no mesmo commit do pin.
 
 ## Contratos do FSA: número do contrato e vínculo com a obra

@@ -138,20 +138,20 @@ def calcular(con: Optional[sqlite3.Connection] = None) -> dict:
     try:
         L = [o for o in retorno.obras(con) if retorno._no_teste(o)]
         ausentes = retorno._sem_retorno_informado(con)
-        listagem = {c: (s, p) for c, s, p in con.execute(
-            "SELECT cpb, max_salas, publico FROM fato_lancamento_listagem WHERE cpb IS NOT NULL")}
+        salas = dict(con.execute("SELECT cpb, max_salas FROM fato_lancamento_listagem WHERE cpb IS NOT NULL"))
+        distribuidora = dict(con.execute("SELECT cpb, publico FROM fato_bilheteria_distribuidora WHERE principal = 1"))
     finally:
         if fechar:
             con.close()
     for o in L:
-        o["max_salas"] = listagem.get(o["cpb"], (None, None))[0]
+        o["max_salas"] = salas.get(o["cpb"])
 
     matriz = [{"x": a, "y": b, **correlacao(L, a, b)} for i, a in enumerate(MEDIDAS) for b in MEDIDAS[i + 1:]]
     variantes = {
         "principal": L,
         "so_vinculo_confirmado": [o for o in L if (o["confianca_min"] or 0) >= 1.0],
         "ausentes_zero": L + ausentes,
-        "publico_listagem": [{**o, PUBLICO: listagem[o["cpb"]][1]} for o in L if listagem.get(o["cpb"], (None, None))[1] is not None],
+        "publico_distribuidora": [{**o, PUBLICO: distribuidora[o["cpb"]]} for o in L if distribuidora.get(o["cpb"]) is not None],
         "lancadas_2016_2019": [o for o in L if o[ANO] <= 2019],
         "lancadas_2020_2023": [o for o in L if o[ANO] >= 2020],
     }

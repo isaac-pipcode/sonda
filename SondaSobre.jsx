@@ -27,14 +27,14 @@ const Mono = ({ children }) => <code style={{ fontFamily: FONTE_NUM, fontSize: 1
 // bases em ordem alfabética
 const BASES = [
   ["Agentes econômicos do setor", "ANCINE, dados abertos, cadastro de agentes econômicos registrados", "razão social, CNPJ, município, UF e nível de registro das empresas"],
-  ["Bilheteria das obras brasileiras", "ANCINE, dados abertos, conjunto 28", "público e renda por obra lançada em sala, identificada pelo CPB"],
+  ["Bilheteria por distribuidora", "ANCINE, dados abertos, conjunto 28", "público e renda por obra e distribuidora, de 2009 a 2026"],
   ["Contratos do Fundo Setorial do Audiovisual", "ANCINE, dados abertos, conjunto 22 (com os conjuntos 3 e 11 e os cadastros de produtores e de agentes para enriquecimento)", "número do contrato, valor contratado e liberado, chamada, proponente, distribuidora ou programadora e UF, de 2009 a 2026"],
   ["Exibições de longas brasileiros (SCB)", "ANCINE, Sistema de Controle de Bilheteria, obtida por pedido de acesso à informação", "público, sessões e dias em exibição por obra, de janeiro de 2018 a dezembro de 2026"],
   ["Filmes brasileiros lançados em salas", "ANCINE, Observatório Brasileiro do Cinema e do Audiovisual, listagem publicada em 03/06/2026", "direção, gênero, produtoras e UF, distribuidora, máximo de salas, público e renda, de 1995 a 2025"],
   ["Incentivo fiscal", "ANCINE, dados abertos, conjunto 10", "projetos de obras apoiados por mecanismos de incentivo, identificados pelo CPB"],
   ["Mapa Cultural", "plataforma pública de agentes e espaços culturais (coleta em preparação)", "agentes, espaços e eventos culturais por município"],
   ["Marcos legais e institucionais", "seleção e periodização de Lia Bahia; texto das normas obtido do Planalto e da Câmara dos Deputados", "leis, decretos, órgãos, fundos e programas federais do audiovisual, de 1932 a 2026"],
-  ["Receitas do FSA", "Relatórios de Gestão do FSA, extraídos por OCR", "receitas anuais por fonte, de 2019 a 2024"],
+  ["Receitas do FSA", "Relatórios de Gestão do FSA (texto nativo e OCR)", "receitas anuais por fonte, de 2019 a 2024"],
   ["Retorno ao FSA por contrato", "ANCINE, resposta ao pedido de acesso à informação 01481.000708/2026-13", "retorno de cada contrato de investimento em longa-metragem, de 2016 a 2025"],
   ["RIDAB", "repositório de terceiros com dados oficiais já tratados (ANCINE, IBGE), lido numa revisão fixada", "incentivo fiscal, salas, população e relatórios diários de exibição"],
   ["Salas de exibição por município", "levantamento de salas e população por município", "salas, assentos e população de cada município com cinema"],
@@ -91,6 +91,7 @@ export function Sobre() {
       <Secao id="s-regras" titulo="Regras para os números">
         <ul style={{ margin: 0, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 8 }}>
           <li>Ausência de dado é exibida como ausência, nunca como zero.</li>
+          <li>O público, a renda e o ano de lançamento de cada obra vêm da listagem pública da ANCINE (OCA). O público dos lançamentos de 2026, que ela ainda não cobre, vem do SCB; na falta de ambos, vale o arquivo por distribuidora.</li>
           <li>Os valores monetários aparecem em reais correntes, salvo quando a tela oferece a conversão para reais de 2024 pelo IPCA.</li>
           <li>Toda tabela e todo gráfico podem ser baixados, com a fonte e a versão da base na linha de citação.</li>
           <li>Valores de bases diferentes ficam lado a lado e não são somados nem fundidos num indicador composto.</li>

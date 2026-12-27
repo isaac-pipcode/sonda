@@ -566,7 +566,7 @@ function CorpoFicha({ d, ir, fechar }) {
         {r.dias_exibicao != null && <><dt>Dias em exibição, 2018 a 2026</dt><dd>{nf(r.dias_exibicao)}</dd></>}</dl>
       {r.medidas_publico?.length > 0 && <div className="bloco"><h3>Público segundo cada fonte</h3>
         {r.medidas_publico.map((m) => <Linha key={m.fonte} titulo={m.fonte} sub={`${m.sessoes != null ? "primeira exibição registrada" : "lançamento"}: ${m.ano ?? "—"}${m.renda != null ? ` · renda ${mi(m.renda)}` : ""}`} valor={`${nf(m.publico)} esp.`} />)}
-        <p className="meta">As fontes têm janelas e critérios próprios. A Sonda não soma nem corrige uma pela outra.</p>
+        <p className="meta">As fontes têm janelas e critérios próprios. A Sonda não soma nem corrige uma pela outra. O público em sala exibido acima vem de: {r.fonte_publico}.</p>
       </div>}
       <div className="bloco"><h3>O investimento retornou?</h3>
         <Linha titulo="Investimento do FSA" sub={`${L.contratos.length} contrato(s), valor liberado`} valor={mi(rt.investimento_liberado)} />

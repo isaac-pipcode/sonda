@@ -13,7 +13,8 @@ Regra declarada (gravada em meta_tabela):
   · fato_bilheteria_distribuidora — todas as linhas oficiais das obras brasileiras
     (CPB iniciado por "B"), sem descarte;
   · fato_bilheteria — uma linha por obra: a da distribuidora com MAIOR público
-    (empate: maior renda). Não se soma: em codistribuição o mesmo público pode ser
+    (empate: maior renda). Se a base já tem a listagem do OCA e o SCB, compor_publico.py
+    refaz a tabela em seguida e esta fonte vale só na falta das outras. Não se soma: em codistribuição o mesmo público pode ser
     informado duas vezes (ex.: "Chico Xavier", 3,4 mi + 3,1 mi);
   · obra da versão anterior ausente do arquivo oficial é mantida e sinalizada na
     coluna `fonte`.
@@ -180,6 +181,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     con = sqlite3.connect(a.db)
     try:
         res = aplicar(con, linhas, rotulo)
+        import compor_publico       # importação tardia: compor_publico usa titulo_norm daqui
+        if compor_publico.pronta(con):
+            res["publico_principal"] = compor_publico.aplicar(con)["por_fonte"]
     finally:
         con.close()
     print(f"[bilheteria] {rotulo}")

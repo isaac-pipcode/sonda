@@ -284,7 +284,7 @@ const VARIANTES = {
   lancadas_2016_2019: "Lançadas de 2016 a 2019",
   lancadas_2020_2023: "Lançadas de 2020 a 2023",
   principal: "Leitura principal",
-  publico_listagem: "Público da listagem de lançamentos da ANCINE",
+  publico_distribuidora: "Público do arquivo da ANCINE por distribuidora",
   so_vinculo_confirmado: "Só vínculo contrato–obra confirmado",
 };
 function Variantes({ variantes }) {
