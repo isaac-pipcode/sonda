@@ -14,12 +14,13 @@ import BASE from "./data/marcos_legais.json";
    3. Leitura da norma (?norma=id): texto trazido da fonte oficial por
       baixar_textos_legais.py e servido em /normas/{id}.json.
 
+  O segundo modo da aba, as relações entre as normas, está em SondaRelacoes.jsx.
   Não consulta a API: a curadoria é versionada com o código.
 */
 
 const { periodos, marcos, normas, orgaos } = BASE;
 const ANO_INI = periodos[0].de, ANO_FIM = periodos[periodos.length - 1].ate;
-const NORMA = Object.fromEntries(normas.map((n) => [n.id, n]));
+export const NORMA = Object.fromEntries(normas.map((n) => [n.id, n]));
 const TIPOS = [...new Set(marcos.map((m) => m.tipo))].sort(alfa);
 const NOME_FONTE = { camara: "Câmara dos Deputados", planalto: "Planalto", senado: "Senado Federal" };
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -28,7 +29,7 @@ export const dataExtenso = (iso) => {
   const [a, m, d] = iso.split("-").map(Number);
   return `${d === 1 ? "1º" : d} de ${MESES[m - 1]} de ${a}`;
 };
-const dataCurta = (iso) => iso.split("-").reverse().join("/");
+export const dataCurta = (iso) => iso.split("-").reverse().join("/");
 export const nomeNorma = (n) => (/^\d/.test(n.numero) ? `${n.tipo} nº ${n.numero}` : `${n.tipo} ${n.numero}`);
 export const anosMarco = (m) => (m.ano_fim ? `${m.ano}–${m.ano_fim}` : String(m.ano));
 const semAcento = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/(\d)\.(?=\d{3})/g, "$1").toLowerCase();
@@ -47,8 +48,7 @@ export function filtrar({ q = "", tipo = "", estruturantes = false }) {
   return marcos.filter((m) => (!tipo || m.tipo === tipo) && (!estruturantes || m.estruturante) && termos.every((t) => INDICE[m.id].includes(t)));
 }
 
-const irPara = (q) => { window.location.hash = `/marcos/cronologia${q}`; };
-const LINK = { color: S.sonar, fontWeight: 600, textUnderlineOffset: 3 };
+export const LINK = { color: S.sonar, fontWeight: 600, textUnderlineOffset: 3 };
 const BOTAO = { minHeight: 44, padding: "0 14px", border: `1px solid ${S.tinta}`, background: S.papel, color: S.tinta, fontFamily: FONTE_UI, fontWeight: 600, fontSize: 14.5, cursor: "pointer" };
 const CAMPO = { minHeight: 44, padding: "0 12px", border: `1px solid ${S.tinta}`, background: S.papel, color: S.tinta, fontFamily: FONTE_UI, fontSize: 16 };
 
@@ -289,7 +289,7 @@ function Cronologia({ marcoInicial }) {
 const Bola = ({ cheia }) => <span aria-hidden="true" style={{ display: "inline-block", width: 11, height: 11, borderRadius: "50%", border: `2px solid ${S.tinta}`, background: cheia ? S.tinta : S.papel, verticalAlign: "middle", marginRight: 6, boxSizing: "border-box" }} />;
 
 // ——— 3. leitura da norma ———
-function Norma({ n, marco }) {
+export function Norma({ n, voltar, rotuloVoltar }) {
   const [doc, setDoc] = useState(null);
   const [erro, setErro] = useState(false);
   useEffect(() => {
@@ -301,7 +301,7 @@ function Norma({ n, marco }) {
   const riscado = doc?.paragrafos.some((p) => p.some((t) => typeof t !== "string"));
   return (
     <article style={{ maxWidth: 780, margin: "0 auto", display: "flex", flexDirection: "column", gap: 20, fontFamily: FONTE_UI, color: S.tinta }}>
-      <button type="button" onClick={() => irPara(marco ? `?marco=${marco}` : "")} style={{ ...BOTAO, alignSelf: "flex-start" }}>Voltar à cronologia</button>
+      <button type="button" onClick={() => { window.location.hash = voltar; }} style={{ ...BOTAO, alignSelf: "flex-start" }}>{rotuloVoltar}</button>
       <header style={{ display: "flex", flexDirection: "column", gap: 10, borderBottom: `2px solid ${S.tinta}`, paddingBottom: 20 }}>
         <h1 style={{ margin: 0, fontWeight: 800, fontStretch: "68%", fontSize: "clamp(28px, 4vw, 42px)", lineHeight: 1.08 }}>{nomeNorma(n)}, de {dataExtenso(n.data)}</h1>
         <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.6, color: S.mudo }}>
@@ -346,7 +346,7 @@ export function MarcosLegais() {
   return (
     <>
       <style>{CSS_MARCOS}</style>
-      {n?.texto ? <Norma n={n} marco={marco} /> : <Cronologia marcoInicial={marco} />}
+      {n?.texto ? <Norma n={n} voltar={`/marcos/cronologia${marco ? `?marco=${marco}` : ""}`} rotuloVoltar="Voltar à linha do tempo" /> : <Cronologia marcoInicial={marco} />}
     </>
   );
 }

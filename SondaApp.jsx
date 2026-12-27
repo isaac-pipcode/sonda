@@ -7,6 +7,7 @@ import { Inicio, BarraDeLogos } from "./SondaInicio.jsx";
 import { SeriesCruzadas } from "./SondaCruzar.jsx";
 import { Sobre } from "./SondaSobre.jsx";
 import { MarcosLegais } from "./SondaMarcos.jsx";
+import { RelacoesNormas } from "./SondaRelacoes.jsx";
 
 /*
   SONDA — interface (Observatório de Dados e Políticas do Audiovisual, UFF)
@@ -19,7 +20,8 @@ import { MarcosLegais } from "./SondaMarcos.jsx";
                            correlações do retorno (SondaCorrelacoes.jsx),
                            desempenho das obras, receitas do FSA, território, do contrato à exibição
    3. Base de Dados      — submenu: catálogo de bases, cruzar bases (SondaCruzar.jsx), pedidos de base
-   4. Marcos legais      — cronologia e texto das normas (SondaMarcos.jsx)
+   4. Marcos legais      — linha do tempo e texto das normas (SondaMarcos.jsx),
+                           relações entre as normas (SondaRelacoes.jsx)
    5. Sobre              — a agregadora, em linguagem técnica (SondaSobre.jsx)
 
   Regras de tela: gráfico antes de texto; ressalvas a um clique de cada número
@@ -2135,7 +2137,10 @@ const AREAS = [
   ] },
   { id: "bases", rotulo: "Catálogo de bases", grupo: "dados", telas: [{ id: "catalogo", rotulo: "Catálogo de bases", comp: Catalogo }] },
   { id: "pedidos", rotulo: "Pedidos de base", grupo: "dados", telas: [{ id: "fila", rotulo: "Fila", comp: Pedidos }] },
-  { id: "marcos", rotulo: "Marcos legais", telas: [{ id: "cronologia", rotulo: "Cronologia", comp: MarcosLegais }] },
+  { id: "marcos", rotulo: "Marcos legais", telas: [
+    { id: "cronologia", rotulo: "Linha do tempo", comp: MarcosLegais },
+    { id: "relacoes", rotulo: "Relações entre as normas", comp: RelacoesNormas },
+  ] },
   { id: "sobre", rotulo: "Sobre", telas: [{ id: "agregadora", rotulo: "Sobre", comp: Sobre }] },
 ];
 // menu principal, na ordem definida pela coordenação (não alfabética): Explorar, Análises,
