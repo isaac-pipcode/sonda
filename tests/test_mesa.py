@@ -36,8 +36,8 @@ def _banco_ok() -> bool:
         return False
 
 
-# obras com vínculo ≥ 0,95: 1.156 no arquivo por distribuidora e 22 só na listagem 1995–2025 (base de 2026-12-22)
-N_FSA = 1178
+# obras com vínculo ≥ 0,95 e lançamento em salas em qualquer das fontes
+N_FSA = 1181
 
 precisa_banco = pytest.mark.skipif(not _banco_ok(), reason="Postgres indisponível")
 
@@ -52,10 +52,10 @@ def test_entidades_tem_o_tamanho_das_tabelas(D):
 
 
 def test_retorno_por_obra_bate_com_a_visao_pareada(D):
-    """As obras com FSA da mesa são as de vw_serie_fomento_mercado mais as que só a listagem 1995–2025 traz."""
+    """As obras com FSA da mesa são as de vw_serie_fomento_mercado."""
     r = mesa.recorte("obras", {"fomento": "fsa"}, D=D)
     assert r["total"] == N_FSA
-    assert r["titulo"] == "1.178 obras com fomento do FSA"
+    assert r["titulo"] == "1.181 obras com fomento do FSA"
     faixas = {f["base"]: f for f in r["faixas"]}
     assert faixas["Contratos do FSA"]["pct"] == 100.0
     assert faixas["Público por município e ano"]["estado"] == "fora"
@@ -228,3 +228,10 @@ def test_ficha_mostra_as_medidas_de_publico_lado_a_lado(D):
 def test_retorno_aparece_no_proprio_contrato(D):
     r = mesa.recorte("contratos", {"texto": "PR-01.948"}, D=D)["linhas"]
     assert len(r) == 1 and r[0]["retorno"] == pytest.approx(63095.56) and r[0]["cpb"] == "B1700085300000"
+
+
+def test_populacao_do_municipio_e_a_do_proprio_estado(D):
+    """Regressão: 24 municípios tinham a população de um homônimo de outro estado, e dois, zero."""
+    pop = {(m["municipio"], m["uf"]): m["populacao"] for m in D.municipios}
+    assert pop[("SANTO ANDRÉ", "SP")] == 782048 and pop[("CAMPO GRANDE", "MS")] == 962883
+    assert min(pop.values()) > 1000

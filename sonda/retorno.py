@@ -4,7 +4,7 @@ medianas retornam, em proporção, mais ao fundo do que obras com ambos até as 
 Fonte do retorno: resposta da ANCINE ao pedido de LAI 01481.000708/2026-13
 (`fato_retorno_fsa_contrato`, consolidada por obra em `vw_retorno_obra`). O
 investimento é o FSA liberado na obra (fato_contrato_serie, vínculo ≥ 0,95); público
-e renda vêm de fato_bilheteria.
+e renda vêm de fato_bilheteria (listagem do OCA/ANCINE; na falta dela, SCB ou arquivo por distribuidora).
 
 Medida central: TAXA DE RETORNO = retorno ao FSA (2016–2025) ÷ FSA liberado na obra.
 "Proporcional maior" na hipótese significa taxa maior, não retorno absoluto maior.

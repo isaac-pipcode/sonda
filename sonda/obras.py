@@ -3,7 +3,7 @@
 É a visão no nível em que as perguntas de pesquisa são feitas: o filme. Reúne,
 sem somar nem indexar entre si (decisão 3), quatro medidas de bases distintas:
 
-  bilheteria        — público e renda em salas (fsa.db · conj. 28 da ANCINE);
+  bilheteria        — público e renda em salas (fsa.db · fonte principal, ver compor_publico.py);
   FSA               — valor contratado e liberado, e a parte em comercialização
                       (lançamento), dos contratos com vínculo seguro (≥ 0,95);
   incentivo fiscal  — valor captado, pelo nº SALIC (RIDAB · renuncia_fiscal).
@@ -126,6 +126,8 @@ def calcular(fsa_con: Optional[sqlite3.Connection] = None, captado: Optional[dic
     linhas = sorted(obras.values(), key=lambda o: (-(o["publico"] or -1), o["titulo"] or ""))
     ressalvas = [
         "Valores em R$ correntes, sem deflacionar: compare obras de anos distantes com cuidado.",
+        "Público e renda vêm da listagem pública do OCA/ANCINE (1995–2025); nos lançamentos de 2026, o público vem do SCB (por LAI), "
+        "sem renda; na falta de ambos, do arquivo por distribuidora.",
         "Público e renda são o total acumulado em salas de cinema; não há série semanal nem número de salas.",
         "Renda é a bilheteria bruta, não a receita do produtor nem o retorno ao FSA.",
         "FSA: só contratos com vínculo seguro à obra (confiança ≥ 0,95). Comercialização é a parte contratada "
@@ -138,8 +140,7 @@ def calcular(fsa_con: Optional[sqlite3.Connection] = None, captado: Optional[dic
         "bilheteria do RIDAB, completos só para lançamentos a partir de 2017; obras anteriores ficam sem circulação. "
         "Complexos é a soma dos complexos de cada exibidora no ano de maior público; não há número de salas nem semanas.",
         "Público a verificar: obras cujo público pelos relatórios diários do RIDAB passa do dobro do registrado "
-        "na fsa.db (e de 10 mil). Concentram-se em lançamentos recentes, cujo público na fsa.db parece ter sido "
-        "registrado logo no lançamento. As duas medidas ficam lado a lado; nenhuma é corrigida.",
+        "na fsa.db (e de 10 mil). As duas medidas ficam lado a lado; nenhuma é corrigida.",
         "Vazio significa sem registro na base, não zero.",
     ]
     if captado is None or circulacao is None:

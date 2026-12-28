@@ -8,8 +8,8 @@
    04/01/2018 a 13/12/2026, obtida por LAI: CPB, título, gênero, ano da primeira exibição
    registrada, público, sessões e dias em exibição → `fato_exibicao_scb`.
 
-As duas entram ao lado de fato_bilheteria, sem fusão: são três medidas de público, com
-fontes, janelas e critérios próprios. `vw_publico_fontes` as põe lado a lado por CPB.
+Com o arquivo por distribuidora, são três medidas de público, com fontes, janelas e critérios
+próprios. `vw_publico_fontes` as põe lado a lado por CPB; compor_publico.py escolhe a principal.
 
 Uso:
   $ python3 importar_listagens_ancine.py --listagem A.xlsx --scb B.xlsx [--db data/fsa.db]
@@ -26,6 +26,7 @@ import sqlite3
 import sys
 from typing import Iterable, Optional
 
+import compor_publico
 from atualizar_bilheteria import titulo_norm
 
 CPB_VALIDO = re.compile(r"^B\d{13}$")
@@ -75,17 +76,6 @@ def linhas_scb(linhas: Iterable[tuple]) -> list[dict]:
             for r in linhas if r[0] and CPB_VALIDO.match(str(r[0]).strip()) and _texto(r[1])]
 
 
-VW_PUBLICO_FONTES = """CREATE VIEW vw_publico_fontes AS
-WITH chaves AS (SELECT cpb FROM fato_bilheteria UNION SELECT cpb FROM fato_lancamento_listagem WHERE cpb IS NOT NULL
-                UNION SELECT cpb FROM fato_exibicao_scb)
-SELECT c.cpb, COALESCE(b.titulo, l.titulo, s.titulo) AS titulo,
-       b.ano_lancamento AS ano_distribuidoras, l.ano_lancamento AS ano_listagem, s.ano_primeira_exibicao AS ano_scb,
-       b.publico AS publico_distribuidoras, l.publico AS publico_listagem, s.publico AS publico_scb_2018_2026,
-       b.renda AS renda_distribuidoras, l.renda AS renda_listagem, l.max_salas, s.sessoes, s.dias_exibicao
-FROM chaves c LEFT JOIN fato_bilheteria b ON b.cpb = c.cpb
-LEFT JOIN fato_lancamento_listagem l ON l.cpb = c.cpb LEFT JOIN fato_exibicao_scb s ON s.cpb = c.cpb"""
-
-
 def aplicar(con: sqlite3.Connection, listagem: list[dict], scb: list[dict], rot_listagem: str, rot_scb: str) -> dict:
     """Recria as duas tabelas e a visão, numa transação, com metadados."""
     with con:
@@ -109,18 +99,15 @@ def aplicar(con: sqlite3.Connection, listagem: list[dict], scb: list[dict], rot_
             sessoes INTEGER, dias_exibicao INTEGER, fonte TEXT)""")
         con.executemany("INSERT INTO fato_exibicao_scb VALUES (?,?,?,?,?,?,?,?)", [
             (r["cpb"], r["titulo"], r["genero"], r["ano"], r["publico"], r["sessoes"], r["dias"], rot_scb) for r in scb])
-        con.execute(VW_PUBLICO_FONTES)
 
-        nomes = ("fato_lancamento_listagem", "fato_exibicao_scb", "vw_publico_fontes")
+        nomes = ("fato_lancamento_listagem", "fato_exibicao_scb")
         for tabela in ("meta_tabela", "meta_coluna"):
-            con.execute(f"DELETE FROM {tabela} WHERE tabela IN (?,?,?)", nomes)
+            con.execute(f"DELETE FROM {tabela} WHERE tabela IN (?,?)", nomes)
         con.executemany("INSERT INTO meta_tabela (tabela, descricao, fonte, cobertura) VALUES (?,?,?,?)", [
             (nomes[0], "Filmes brasileiros lançados comercialmente em salas: direção, gênero, produtoras, UF, distribuidora, máximo de "
              "salas, público e renda.", f"OCA/ANCINE — {rot_listagem}", "1995–2025, granularidade: filme lançado"),
             (nomes[1], "Longas brasileiros exibidos em salas e declarados no Sistema de Controle de Bilheteria (SCB): público, sessões e "
              "dias em exibição.", f"ANCINE/SCB, obtida por LAI — {rot_scb}", "04/01/2018–13/12/2026, granularidade: obra (CPB)"),
-            (nomes[2], "Público de cada obra segundo as três fontes, lado a lado, sem soma nem correção.",
-             "fato_bilheteria + fato_lancamento_listagem + fato_exibicao_scb", "granularidade: obra (CPB)"),
         ])
         con.executemany("INSERT INTO meta_coluna (tabela, coluna, descricao, ressalva) VALUES (?,?,?,?)", [
             (nomes[0], "cpb", "Certificado de Produto Brasileiro.",
@@ -152,6 +139,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         res = aplicar(con, linhas_listagem(ler_xlsx(a.listagem, 13)), linhas_scb(ler_xlsx(a.scb, 8)),
                       f"Listagem de filmes brasileiros lançados 1995 a 2025, publicada em 03/06/2026 · sha256 {sha(a.listagem)}",
                       f"Longas-metragens brasileiros exibidos e declarados no SCB, atualização de 14/12/2026 · sha256 {sha(a.scb)}")
+        res["publico_principal"] = compor_publico.aplicar(con)["por_fonte"]
         con.execute("VACUUM")
     finally:
         con.close()

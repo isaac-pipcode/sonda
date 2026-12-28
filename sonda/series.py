@@ -8,8 +8,9 @@ Decisão 2 (transparência): cada série devolve as suas RESSALVAS junto com os
 números, a cobertura real da fonte e, onde há, o que ficou de fora (`extras`).
 Ano sem dado é `null`, nunca zero: a ausência é resultado.
 
-Fontes: `fsa.db` (SQLite, lido por `fsa`) e o RIDAB (Parquet remoto fixado por
-revisão, lido por `ridab`). Núcleo puro: recebe a conexão da FSA e o prefixo do
+Fontes: `fsa.db` (SQLite, lido por `fsa`), que inclui as séries anuais publicadas
+pelo OCA/ANCINE, e o RIDAB (Parquet remoto fixado por revisão, lido por `ridab`).
+Participação brasileira e salas vêm do OCA, não do RIDAB: há dado público oficial. Núcleo puro: recebe a conexão da FSA e o prefixo do
 RIDAB, para ser testado offline.
 """
 from __future__ import annotations
@@ -23,8 +24,7 @@ MOEDAS = ("real", "nominal")
 ANO_PISO, ANO_TETO, JANELA_MAX = 1990, 2100, 60
 
 # tabelas do RIDAB lidas por este módulo (para a proveniência da resposta).
-TABELAS_RIDAB = ("deflator_ipca", "renuncia_fiscal", "salas_exibicao_evolucao", "preco_ingresso",
-                 "bilheteria_por_filme_ano")
+TABELAS_RIDAB = ("deflator_ipca", "renuncia_fiscal", "preco_ingresso")
 
 _cache_ridab: dict[str, dict] = {}
 
@@ -68,24 +68,19 @@ def _agregados_ridab(base: Optional[str]) -> dict:
 
         renuncia: dict[int, tuple[float, int]] = {}
         sem_ano = (0, 0.0)
-        for a, n, v in consulta(
+        ultima_aprovacao = None
+        for a, n, v, d in consulta(
             "SELECT CAST(EXTRACT(year FROM data_pub_aprovacao_projeto) AS INTEGER), "
-            "COUNT(*), SUM(total_captado) FROM read_parquet(?) GROUP BY 1",
+            "COUNT(*), SUM(total_captado), CAST(MAX(data_pub_aprovacao_projeto) AS DATE) "
+            "FROM read_parquet(?) GROUP BY 1",
             "renuncia_fiscal",
         ):
+            if d is not None and (ultima_aprovacao is None or d > ultima_aprovacao):
+                ultima_aprovacao = d
             if a is None:
                 sem_ano = (int(n), float(v or 0))
             else:
                 renuncia[int(a)] = (float(v or 0), int(n))
-
-        salas = {int(a): int(n) for a, n in consulta(
-            "SELECT CAST(ano AS INTEGER), COUNT(*) FROM read_parquet(?) "
-            "WHERE status = 'ABERTA' GROUP BY 1", "salas_exibicao_evolucao")}
-
-        # público em salas no ano de EXIBIÇÃO: total e o das obras brasileiras (CPB iniciado por B).
-        mercado = {int(a): (float(tot or 0), float(br or 0)) for a, tot, br in consulta(
-            "SELECT CAST(ano AS INTEGER), SUM(publico), SUM(CASE WHEN cpb_roe LIKE 'B%' THEN publico END) "
-            "FROM read_parquet(?) WHERE ano IS NOT NULL GROUP BY 1", "bilheteria_por_filme_ano")}
 
         ingresso = {int(a): (float(nom), float(real)) for a, nom, real in consulta(
             "SELECT ano, pmi_nominal, pmi_real_2024 FROM read_parquet(?) "
@@ -101,7 +96,7 @@ def _agregados_ridab(base: Optional[str]) -> dict:
         del ingresso[omitidos[-1]]
 
     res = {"fator": fator, "renuncia": renuncia, "renuncia_sem_ano": sem_ano,
-           "salas": salas, "ingresso": ingresso, "ingresso_omitidos": sorted(omitidos), "mercado": mercado}
+           "ultima_aprovacao": ultima_aprovacao, "ingresso": ingresso, "ingresso_omitidos": sorted(omitidos)}
     if base is None:
         _cache_ridab[chave] = res
     return res
@@ -120,7 +115,10 @@ def _agregados_fsa(con: sqlite3.Connection) -> dict:
         publico[int(a)] = (float(p or 0), int(n))
         if ultima_data is None or (d and d > ultima_data):
             ultima_data = d
-    return {"contratos": contratos, "publico": publico, "ultima_data_bilheteria": ultima_data}
+    # séries oficiais do OCA: público total, público brasileiro e salas, por ano de exibição
+    mercado = {int(a): (float(t), float(b), int(s)) for a, t, b, s in con.execute(
+        "SELECT ano, publico_total, publico_brasileiro, salas FROM fato_mercado_salas_anual")}
+    return {"contratos": contratos, "publico": publico, "ultima_data_bilheteria": ultima_data, "mercado": mercado}
 
 
 def _serie(id_: str, base: str, titulo: str, unidade: str, anos: list[int],
@@ -140,7 +138,7 @@ def _serie(id_: str, base: str, titulo: str, unidade: str, anos: list[int],
 
 def calcular(de: int, ate: int, moeda: str = "real",
              fsa_con: Optional[sqlite3.Connection] = None, base: Optional[str] = None) -> dict:
-    """Calcula as cinco séries anuais entre `de` e `ate` (inclusive).
+    """Calcula as seis séries anuais entre `de` e `ate` (inclusive).
 
     `moeda`: "real" (R$ de 2024, pelo IPCA do ano do evento) ou "nominal"
     (R$ correntes). `fsa_con` e `base` são injetáveis para testes offline.
@@ -175,7 +173,7 @@ def calcular(de: int, ate: int, moeda: str = "real",
     fomento = {a: (em_mi(v, a), n) for a, (v, n) in f["contratos"].items()}
     renuncia = {a: (em_mi(v, a), n) for a, (v, n) in r["renuncia"].items()}
     publico = {a: (v / 1e6, n) for a, (v, n) in f["publico"].items()}
-    salas = {a: (float(n), None) for a, n in r["salas"].items()}
+    salas = {a: (float(n), None) for a, (_, _, n) in f["mercado"].items()}
     ingresso = {a: ((real_ if real else nom), None) for a, (nom, real_) in r["ingresso"].items()}
 
     parcial_pub: frozenset = frozenset()
@@ -183,10 +181,11 @@ def calcular(de: int, ate: int, moeda: str = "real",
     if ud and len(ud) >= 7 and int(ud[5:7]) < 12:
         parcial_pub = frozenset({int(ud[:4])})
 
-    mercado = r["mercado"]
-    participacao = {a: (br / tot * 100 if tot else None, None) for a, (tot, br) in mercado.items()}
-    # o último ano da revisão ainda está em curso: parcial.
-    parcial_mercado = frozenset({max(mercado)}) if mercado else frozenset()
+    mercado = f["mercado"]
+    participacao = {a: (br / tot * 100 if tot else None, None) for a, (tot, br, _) in mercado.items()}
+    # a data de aprovação deixa de ser informada no meio de um ano: esse ano é parcial.
+    ua = r["ultima_aprovacao"]
+    parcial_ren = frozenset({ua.year}) if ua and ua.month < 12 else frozenset()
 
     n_sem, v_sem = r["renuncia_sem_ano"]
     omitidos = r["ingresso_omitidos"]
@@ -196,13 +195,14 @@ def calcular(de: int, ate: int, moeda: str = "real",
                              + "; esses anos foram omitidos (valor repetido não é dado).")
 
     series = [
-        _serie("participacao_brasileira", "ridab", "Participação do filme brasileiro", "% do público em salas",
+        _serie("participacao_brasileira", "oca", "Participação do filme brasileiro", "% do público em salas",
                anos, participacao, 1, [
-            "Público das obras brasileiras (CPB) dividido pelo público total de cada ano, pelo ano de exibição "
-            "e não de lançamento; relatórios de bilheteria da ANCINE, via RIDAB.",
-            "Cobertura a partir de 2014; o último ano da revisão está em curso.",
-        ], parcial=parcial_mercado, extras={"publico_total_mi": {a: round(t / 1e6, 2) for a, (t, _) in mercado.items()},
-                                            "publico_brasileiro_mi": {a: round(b / 1e6, 2) for a, (_, b) in mercado.items()}}),
+            "Público dos títulos brasileiros dividido pelo público total de cada ano, pelo ano de exibição e não de "
+            "lançamento, como publicado pelo OCA/ANCINE nos anuários de 2018 (até 2015) e de 2025 (desde 2016).",
+            "Até 2020 a ANCINE usa os relatórios das distribuidoras (SADIS); desde 2021, os dos exibidores (SCB). "
+            "O ano em curso só entra quando o OCA publica o anuário.",
+        ], extras={"publico_total_mi": {a: round(t / 1e6, 2) for a, (t, _, _) in mercado.items()},
+                   "publico_brasileiro_mi": {a: round(b / 1e6, 2) for a, (_, b, _) in mercado.items()}}),
         _serie("fomento_fsa", "fsa", "Fomento contratado", un_moeda, anos, fomento, 1, [
             "Valor do contrato por ano de publicação no DOU, com as parcelas somadas por obra, CNPJ e data.",
             nota_ipca,
@@ -211,17 +211,20 @@ def calcular(de: int, ate: int, moeda: str = "real",
         _serie("renuncia_fiscal", "ridab", "Renúncia fiscal captada", un_moeda, anos, renuncia, 1, [
             "Total captado por ano de aprovação do projeto, não de captação.",
             f"{n_sem} projetos sem data de aprovação (R$ {v_sem / 1e6:.1f} mi correntes) ficam fora das séries.",
+            *([f"O ano de {ua.year} é parcial: a fonte só informa datas de aprovação até {ua:%d/%m/%Y}."] if parcial_ren else []),
             nota_ipca,
-        ], extras={"sem_ano": {"projetos": n_sem, "valor_mi_correntes": round(v_sem / 1e6, 1)}}),
-        _serie("publico_obras_brasileiras", "fsa", "Público das obras brasileiras",
+        ], parcial=parcial_ren, extras={"sem_ano": {"projetos": n_sem, "valor_mi_correntes": round(v_sem / 1e6, 1)}}),
+        _serie("publico_obras_brasileiras", "oca", "Público das obras brasileiras",
                "milhões de espectadores", anos, publico, 2, [
-            "Espectadores acumulados em salas das obras brasileiras, por ano de lançamento (conj. 28 da ANCINE).",
+            "Espectadores acumulados em salas das obras brasileiras, por ano de lançamento (OCA/ANCINE, 1995–2025).",
+            "Nos lançamentos de 2026, o público é o do SCB (ANCINE, por LAI); na falta de ambos, o do arquivo por distribuidora.",
+            "O Agente Secreto (2025) usa o arquivo por distribuidora, porque a listagem do OCA traz só parte do público.",
             "Só cinema: obras de TV e VoD não aparecem.",
             *(["O último ano é parcial: lançamentos até " + ud + "."] if parcial_pub else []),
         ], parcial=parcial_pub),
-        _serie("salas_abertas", "ridab", "Salas abertas", "salas com status aberta", anos, salas, 0, [
-            "Salas com status \"ABERTA\" em cada ano no cadastro da ANCINE; "
-            "salas \"fechadas temporariamente\" não entram (em 2020 foram a maioria).",
+        _serie("salas_abertas", "oca", "Salas em funcionamento", "salas", anos, salas, 0, [
+            "Salas em funcionamento no país, como publicadas pelo OCA/ANCINE nos anuários de 2018 (até 2015) e de 2025.",
+            "Em 2020, a queda reflete o fechamento das salas na pandemia.",
         ]),
         _serie("preco_ingresso", "ridab", "Preço médio do ingresso",
                "R$ por ingresso, de 2024" if real else "R$ por ingresso, correntes",

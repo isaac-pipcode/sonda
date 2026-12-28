@@ -8,7 +8,7 @@ razão entre duas delas no mesmo ano. Ano sem dado é nulo, nunca zero.
 Bases:
   · fato_receita              — receitas do FSA por fonte (Relatórios de Gestão, OCR)
   · fato_contrato_serie       — contratos do FSA (ANCINE, conj. 22)
-  · fato_bilheteria           — público e renda das obras brasileiras lançadas em sala (conj. 28)
+  · fato_bilheteria           — público e renda das obras brasileiras lançadas em sala (OCA, SCB e conj. 28)
   · fato_retorno_fsa_contrato — retorno ao FSA por contrato, 2016–2025 (LAI 01481.000708/2026-13)
 """
 from __future__ import annotations
@@ -40,13 +40,13 @@ VARIAVEIS: dict[str, tuple[str, str, str, str, str]] = {
                            "ANCINE, LAI 01481.000708/2026-13", "ano de lançamento da obra",
                            "Coorte: o retorno acumulado de 2016 a 2025 das obras lançadas naquele ano, "
                            "não o que entrou no fundo no ano. Só retornos positivos."),
-    "publico_brasileiras": ("Público das obras brasileiras", "milhões", "ANCINE, conj. 28", "ano de lançamento da obra",
-                            "Público total de cada obra, atribuído ao ano em que ela estreou."),
-    "publico_fsa": ("Público das obras com FSA", "milhões", "ANCINE, conj. 28 + conj. 22", "ano de lançamento da obra",
+    "publico_brasileiras": ("Público das obras brasileiras", "milhões", "ANCINE (OCA, SCB e conj. 28)", "ano de lançamento da obra",
+                            "Público total de cada obra, atribuído ao ano em que ela estreou. 2026: SCB, até 13/12."),
+    "publico_fsa": ("Público das obras com FSA", "milhões", "ANCINE (OCA, SCB, conj. 28 e 22)", "ano de lançamento da obra",
                     "Obras com contrato do FSA ligado com confiança ≥ 0,95."),
-    "renda_brasileiras": ("Renda das obras brasileiras em salas", "R$ mi", "ANCINE, conj. 28", "ano de lançamento da obra",
-                          "Renda bruta de bilheteria, atribuída ao ano de estreia."),
-    "obras_lancadas": ("Obras brasileiras lançadas em sala", "obras", "ANCINE, conj. 28", "ano de lançamento da obra", ""),
+    "renda_brasileiras": ("Renda das obras brasileiras em salas", "R$ mi", "ANCINE (OCA e conj. 28)", "ano de lançamento da obra",
+                          "Renda bruta de bilheteria, atribuída ao ano de estreia. Sem 2026: o SCB não informa renda."),
+    "obras_lancadas": ("Obras brasileiras lançadas em sala", "obras", "ANCINE (OCA e conj. 28)", "ano de lançamento da obra", ""),
 }
 
 # razões sugeridas na tela (numerador, denominador, leitura)
@@ -89,7 +89,8 @@ def calcular(con: Optional[sqlite3.Connection] = None) -> dict:
         dados["fsa_liberado"] = _por_ano(con, "SELECT ano_contrato, SUM(valor_liberado) FROM fato_contrato_serie GROUP BY 1", MI)
         dados["contratos"] = _por_ano(con, "SELECT ano_contrato, COUNT(*) FROM fato_contrato_serie GROUP BY 1")
         dados["publico_brasileiras"] = _por_ano(con, "SELECT ano_lancamento, SUM(publico) FROM fato_bilheteria GROUP BY 1", MI)
-        dados["renda_brasileiras"] = _por_ano(con, "SELECT ano_lancamento, SUM(renda) FROM fato_bilheteria GROUP BY 1", MI)
+        dados["renda_brasileiras"] = _por_ano(con, """SELECT ano_lancamento, SUM(renda) FROM fato_bilheteria GROUP BY 1
+            HAVING SUM(CASE WHEN renda IS NULL THEN publico ELSE 0 END) < 0.5 * SUM(publico)""", MI)   # sem renda na maior parte: ano fora
         dados["obras_lancadas"] = _por_ano(con, "SELECT ano_lancamento, COUNT(*) FROM fato_bilheteria GROUP BY 1")
         dados["publico_fsa"] = _por_ano(con, """SELECT ano_lancamento, SUM(publico) FROM fato_bilheteria
             WHERE cpb IN (SELECT cpb FROM fato_contrato_serie WHERE cpb_score >= 0.95) GROUP BY 1""", MI)

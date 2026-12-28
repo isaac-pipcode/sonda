@@ -132,6 +132,16 @@ def ler_produtores(texto: str) -> tuple[dict[str, set[str]], dict[str, set[str]]
 
 # ───────────────────────── vínculo contrato → obra ─────────────────────────
 
+# (nº do contrato, CPB) que casam por título e produtora, mas o CPB é de um curta homônimo
+# da mesma produtora, com duração incompatível com o projeto (cadastro de CRT da ANCINE).
+VINCULOS_RECUSADOS = frozenset({
+    ("DG-01.537", "B1201632600000"),   # Joelma: curta de 20 min
+    ("PR-04.948", "B2200347800000"),   # Infantaria: curta de 24 min
+    ("PR-05.042", "B2200037500000"),   # Meus Santos Saúdam Teus Santos: curta de 14 min
+    ("PR-05.714", "B2200347800000"),   # Infantaria: curta de 24 min
+})
+
+
 def ligar(contratos: list[dict], ponte: dict[str, list[tuple[str, str]]], lai: dict[str, tuple[Optional[str], float]],
           raizes: dict[str, set[str]], titulos: dict[str, set[str]]) -> Counter:
     """Preenche cpb, cpb_metodo e cpb_score de cada contrato, pela regra do cabeçalho."""
@@ -161,6 +171,8 @@ def ligar(contratos: list[dict], ponte: dict[str, list[tuple[str, str]]], lai: d
             cpb, metodo = com_cnpj[0], "ambiguo"
         elif len(por_titulo) == 1:
             cpb, metodo = next(iter(por_titulo)), "titulo_sem_cnpj"
+        if (c.get("n_contrato"), cpb) in VINCULOS_RECUSADOS:
+            cpb = metodo = None
         c.update(cpb=cpb, cpb_metodo=metodo, cpb_score=CONFIANCA.get(metodo, 0.0))
         conta[metodo or "sem obra"] += 1
     return conta
