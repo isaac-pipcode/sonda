@@ -218,6 +218,7 @@ def calcular(de: int, ate: int, moeda: str = "real",
                "milhões de espectadores", anos, publico, 2, [
             "Espectadores acumulados em salas das obras brasileiras, por ano de lançamento (OCA/ANCINE, 1995–2025).",
             "Nos lançamentos de 2026, o público é o do SCB (ANCINE, por LAI); na falta de ambos, o do arquivo por distribuidora.",
+            "O Agente Secreto (2025) usa o arquivo por distribuidora, porque a listagem do OCA traz só parte do público.",
             "Só cinema: obras de TV e VoD não aparecem.",
             *(["O último ano é parcial: lançamentos até " + ud + "."] if parcial_pub else []),
         ], parcial=parcial_pub),

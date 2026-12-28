@@ -18,3 +18,9 @@ def test_scb_so_em_2026_e_sem_renda():
 def test_listagem_sem_publico_cede_ao_arquivo_por_distribuidora():
     assert c.escolher(D(2010), D(2010, None), None) == (c.FONTE_DISTRIBUIDORAS, D(2010))
     assert c.escolher(None, D(2010, None), None)[0] == c.FONTE_LISTAGEM
+
+
+def test_excecao_nominal_usa_o_arquivo_por_distribuidora():
+    cpb = "B2500325300000"  # O Agente Secreto
+    assert c.escolher(D(2025, 2477348), D(2025, 1063684), S, cpb) == (c.FONTE_DISTRIBUIDORAS, D(2025, 2477348))
+    assert c.escolher(None, D(2025), S, cpb)[0] == c.FONTE_LISTAGEM   # sem a fonte da exceção, vale a regra geral

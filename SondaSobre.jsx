@@ -92,7 +92,7 @@ export function Sobre() {
       <Secao id="s-regras" titulo="Regras para os números">
         <ul style={{ margin: 0, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 8 }}>
           <li>Ausência de dado é exibida como ausência, nunca como zero.</li>
-          <li>O público, a renda e o ano de lançamento de cada obra vêm da listagem pública da ANCINE (OCA). O público dos lançamentos de 2026, que ela ainda não cobre, vem do SCB; na falta de ambos, vale o arquivo por distribuidora.</li>
+          <li>O público, a renda e o ano de lançamento de cada obra vêm da listagem pública da ANCINE (OCA). O público dos lançamentos de 2026, que ela ainda não cobre, vem do SCB; na falta de ambos, vale o arquivo por distribuidora. O Agente Secreto é exceção e usa o arquivo por distribuidora (2.477.348 espectadores), porque a listagem traz só parte do público dessa obra (1.063.684).</li>
           <li>Os valores monetários aparecem em reais correntes, salvo quando a tela oferece a conversão para reais de 2024 pelo IPCA.</li>
           <li>Toda tabela e todo gráfico podem ser baixados, com a fonte e a versão da base na linha de citação.</li>
           <li>Valores de bases diferentes ficam lado a lado e não são somados nem fundidos num indicador composto.</li>

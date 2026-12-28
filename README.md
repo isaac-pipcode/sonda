@@ -143,7 +143,8 @@ marcando a usada. A versão anterior da base escolhia às vezes a linha menor
 **Público principal (regra de 25/12/2026).** Com três fontes da ANCINE para o mesmo dado,
 `compor_publico.py` escolhe uma por obra e grava a origem em `fonte_publico`: a listagem
 pública do OCA (1995–2025); nos lançamentos de 2026, que ela não cobre, o SCB (por LAI, sem
-renda); na falta de ambos, a linha principal do arquivo por distribuidora. As três medidas
+renda); na falta de ambos, a linha principal do arquivo por distribuidora. Exceção nominal (28/12/2026): *O Agente Secreto*
+usa o arquivo por distribuidora, porque a listagem traz só parte do público. As três medidas
 seguem lado a lado em `vw_publico_fontes` e na ficha da obra.
 
 **População dos municípios.** `importar_populacao_ibge.py` liga município e UF ao código do

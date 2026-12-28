@@ -9,6 +9,9 @@ LAI e um dado público do OCA medem a mesma coisa, vale o do OCA. Na prática, p
      distribuidora ainda traz só parte do público do ano (ex.: Os Farofeiros 3, 301 × 1,06 milhão);
   3. arquivo de lançamentos por distribuidora (ANCINE, dados abertos), quando faltam as anteriores.
 
+Exceção nominal, decidida em 28/12/2026 (`EXCECOES`): O Agente Secreto usa o arquivo por distribuidora
+(2.477.348), porque a listagem do OCA traz só parte do público (1.063.684) e o SCB (2.461.075) confirma o maior.
+
 Público, renda e ano de lançamento vêm sempre da MESMA fonte, gravada em `fonte_publico`. O SCB não
 informa renda: nessas obras a renda fica nula (não se usa a renda parcial de outra fonte ao lado do
 público do SCB). Obra que só o SCB traz fica fora, porque ele registra exibição, e não lançamento:
@@ -31,6 +34,8 @@ FONTE_DISTRIBUIDORAS = "Lançamentos por distribuidora (ANCINE conj. 28)"
 FONTE_LISTAGEM = "Listagem de filmes lançados, 1995–2025 (OCA/ANCINE)"
 FONTE_SCB = "SCB, sessões de 2018 a 2026 (ANCINE, por LAI)"
 ANO_SCB = 2026
+# Obras (CPB) em que a listagem do OCA cede a outra fonte da ANCINE. Só entra aqui caso decidido e justificado no cabeçalho.
+EXCECOES = {"B2500325300000": FONTE_DISTRIBUIDORAS}
 FONTES_NECESSARIAS = ("fato_bilheteria_distribuidora", "fato_lancamento_listagem", "fato_exibicao_scb")
 
 VW_PUBLICO_FONTES = """CREATE VIEW vw_publico_fontes AS
@@ -53,8 +58,10 @@ def _tipo(genero: Optional[str]) -> Optional[str]:
     return "VÍDEOMUSICAL" if g == "VIDEOMUSICAL" else g
 
 
-def escolher(dist: Optional[dict], lst: Optional[dict], scb: Optional[dict]) -> tuple[str, dict]:
-    """(fonte, {ano, publico, renda}) da obra, pela ordem do cabeçalho."""
+def escolher(dist: Optional[dict], lst: Optional[dict], scb: Optional[dict], cpb: Optional[str] = None) -> tuple[str, dict]:
+    """(fonte, {ano, publico, renda}) da obra, pela ordem do cabeçalho; EXCECOES vem antes."""
+    if EXCECOES.get(cpb) == FONTE_DISTRIBUIDORAS and dist and dist["publico"] is not None:
+        return FONTE_DISTRIBUIDORAS, dist
     if lst and lst["publico"] is not None:
         return FONTE_LISTAGEM, lst
     if dist and dist["ano"] == ANO_SCB and scb and scb["publico"] is not None:
@@ -85,7 +92,7 @@ def aplicar(con: sqlite3.Connection) -> dict:
     linhas, conta = [], Counter()
     for cpb in sorted(dist.keys() | lst.keys()):
         d, l, s = dist.get(cpb), lst.get(cpb), scb.get(cpb)
-        fonte, v = escolher(d, l, s)
+        fonte, v = escolher(d, l, s, cpb)
         conta[fonte] += 1
         titulo = d["titulo"] if d else l["titulo"].upper()
         origem = {FONTE_LISTAGEM: l, FONTE_SCB: s, FONTE_DISTRIBUIDORAS: d}[fonte]
@@ -109,7 +116,8 @@ def aplicar(con: sqlite3.Connection) -> dict:
         con.executemany("INSERT INTO meta_tabela (tabela, descricao, fonte, cobertura) VALUES (?,?,?,?)", [
             ("fato_bilheteria",
              "Público, renda e ano de lançamento das obras brasileiras em salas, uma linha por obra. Vale a listagem pública do "
-             "OCA/ANCINE (1995–2025); nos lançamentos de 2026, o SCB; na falta de ambos, o arquivo por distribuidora.",
+             "OCA/ANCINE (1995–2025); nos lançamentos de 2026, o SCB; na falta de ambos, o arquivo por distribuidora. "
+             "Exceção: O Agente Secreto usa o arquivo por distribuidora.",
              "fato_lancamento_listagem + fato_exibicao_scb + fato_bilheteria_distribuidora",
              f"{min(anos)}–{max(anos)}, granularidade: obra (CPB)"),
             ("vw_publico_fontes", "Público de cada obra segundo as três fontes, lado a lado, sem soma nem correção; fonte_publico "
@@ -120,8 +128,8 @@ def aplicar(con: sqlite3.Connection) -> dict:
             ("fato_bilheteria", "fonte_publico", "Fonte de onde vêm público, renda e ano de lançamento da obra.",
              "As fontes divergem em parte das obras: ver vw_publico_fontes."),
             ("fato_bilheteria", "publico", "Público em salas, segundo fonte_publico.",
-             "Só cinema: obras de TV/VoD não aparecem aqui. Na listagem, lançamentos do fim de 2025 podem ter só parte do público "
-             "(ex.: O Agente Secreto, 1.063.684; no arquivo por distribuidora, 2.477.348)."),
+             "Só cinema: obras de TV/VoD não aparecem aqui. Na listagem, lançamentos do fim de 2025 podem ter só parte do público; "
+             "por isso O Agente Secreto usa o arquivo por distribuidora (2.477.348; na listagem, 1.063.684)."),
             ("fato_bilheteria", "renda", "Renda bruta em salas (R$ correntes), segundo fonte_publico.",
              "Nula quando o público vem do SCB, que não informa renda."),
             ("fato_bilheteria", "n_distribuidoras", "Quantas distribuidoras o arquivo por distribuidora registra para a obra.",

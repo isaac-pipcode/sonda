@@ -11,7 +11,7 @@ Distribuição regional do fomento (valor selecionado) por UF e ano.
 
 ## `fato_bilheteria`  (2.985 registros)
 
-Público, renda e ano de lançamento das obras brasileiras em salas, uma linha por obra. Vale a listagem pública do OCA/ANCINE (1995–2025); nos lançamentos de 2026, o SCB; na falta de ambos, o arquivo por distribuidora.
+Público, renda e ano de lançamento das obras brasileiras em salas, uma linha por obra. Vale a listagem pública do OCA/ANCINE (1995–2025); nos lançamentos de 2026, o SCB; na falta de ambos, o arquivo por distribuidora. Exceção: O Agente Secreto usa o arquivo por distribuidora.
 
 - **Fonte:** fato_lancamento_listagem + fato_exibicao_scb + fato_bilheteria_distribuidora
 - **Cobertura:** 1995–2026, granularidade: obra (CPB)
@@ -21,7 +21,7 @@ Público, renda e ano de lançamento das obras brasileiras em salas, uma linha p
 | `cpb` | Certificado de Produto Brasileiro — chave da obra. |  |
 | `fonte_publico` | Fonte de onde vêm público, renda e ano de lançamento da obra. | As fontes divergem em parte das obras: ver vw_publico_fontes. |
 | `n_distribuidoras` | Quantas distribuidoras o arquivo por distribuidora registra para a obra. | O detalhe está em fato_bilheteria_distribuidora, em que `principal` marca a de maior público. |
-| `publico` | Público em salas, segundo fonte_publico. | Só cinema: obras de TV/VoD não aparecem aqui. Na listagem, lançamentos do fim de 2025 podem ter só parte do público (ex.: O Agente Secreto, 1.063.684; no arquivo por distribuidora, 2.477.348). |
+| `publico` | Público em salas, segundo fonte_publico. | Só cinema: obras de TV/VoD não aparecem aqui. Na listagem, lançamentos do fim de 2025 podem ter só parte do público; por isso O Agente Secreto usa o arquivo por distribuidora (2.477.348; na listagem, 1.063.684). |
 | `renda` | Renda bruta em salas (R$ correntes), segundo fonte_publico. | Nula quando o público vem do SCB, que não informa renda. |
 
 ## `fato_bilheteria_distribuidora`  (2.468 registros)

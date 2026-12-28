@@ -357,8 +357,8 @@ ENT: dict[str, Entidade] = {
          "Público, renda e ano de lançamento vêm da listagem pública de filmes lançados (OCA/ANCINE, 1995–2025). Nos lançamentos "
          "de 2026, o público vem do SCB (ANCINE, por LAI), que não informa renda; na falta de ambos, vale o arquivo da ANCINE por "
          "distribuidora. A ficha mostra as medidas de cada fonte lado a lado.",
-         "Na listagem, lançamentos do fim de 2025 podem ter só parte do público: O Agente Secreto tem 1.063.684 espectadores, "
-         "contra 2.477.348 no arquivo por distribuidora.",
+         "Na listagem, lançamentos do fim de 2025 podem ter só parte do público. Por isso O Agente Secreto é exceção e usa o "
+         "arquivo por distribuidora (2.477.348 espectadores), e não a listagem (1.063.684); o SCB registra 2.461.075.",
          "Retorno ao FSA: ANCINE, LAI 01481.000708/2026-13, de 01/01/2016 a 31/12/2025. Só constam contratos com "
          "retorno positivo; obra sem valor = 'não consta', não zero comprovado. O retorno inclui receitas fora das salas.",
          "Retorno ÷ FSA = retorno ÷ FSA liberado na obra; obras recentes tiveram menos tempo para retornar.",
