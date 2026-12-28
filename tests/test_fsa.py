@@ -16,9 +16,9 @@ def test_inventario_lista_tabelas_e_visoes():
     assert "fato_contrato_serie" in nomes
     assert "vw_serie_fomento_mercado" in nomes
     # a visão pareada tem 770 obras na base de 2026-12-09 (749 na de 2026-10), 1.156 na de 2026-12-22 e
-    # 1.178 na de 2026-12-25, com as obras que só a listagem do OCA traz
+    # 1.181 na de 2026-12-25, com as obras que só a listagem do OCA traz e a ponte contrato–obra atualizada
     vw = next(i for i in inv if i["nome"] == "vw_serie_fomento_mercado")
-    assert vw["registros"] == 1178
+    assert vw["registros"] == 1181
 
 
 def test_publico_principal_segue_a_regra_das_fontes():

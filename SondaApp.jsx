@@ -135,7 +135,6 @@ const DOMINIO = {
   preco_ingresso: "Preço",
 };
 const CASAS = { participacao_brasileira: 1, fomento_fsa: 1, renuncia_fiscal: 1, publico_obras_brasileiras: 2, salas_abertas: 0, preco_ingresso: 2 };
-const ROTULO_BASE = { fsa: "■ fsa.db", ridab: "▲ RIDAB" };
 const HACHURA_VAZIO = `repeating-linear-gradient(135deg, ${S.hachura} 0 1px, transparent 1px 6px)`;
 
 const fmtNum = (v, d) => (v == null ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d }));
@@ -209,9 +208,9 @@ function CopiarCitacao({ texto }) {
 }
 const hoje = () => new Date().toLocaleDateString("pt-BR");
 
-// ============ INDICADORES · séries anuais (FSA e RIDAB), um gráfico por série ============
-const COR_BASE = { fsa: "#2a78d6", ridab: "#1baf7a" }; // validadas: ver SERIE
-const NOME_BASE_CURTO = { fsa: "FSA", ridab: "RIDAB" };
+// ============ INDICADORES · séries anuais (FSA, OCA e RIDAB), um gráfico por série ============
+const COR_BASE = { fsa: "#2a78d6", oca: "#4a3aa7", ridab: "#1baf7a" }; // as mesmas de SERIE
+const NOME_BASE_CURTO = { fsa: "FSA", oca: "OCA/ANCINE", ridab: "RIDAB" };
 const compacto = (v) => (v === 0 ? "0" : v >= 1000 ? `${fmtNum(v / 1000, v >= 10000 ? 0 : 1)} mil` : fmtNum(v, v < 10 ? 1 : 0));
 
 function CartaoSerie({ s, anos, ano, aoAno }) {
@@ -274,8 +273,8 @@ function CartaoSerie({ s, anos, ano, aoAno }) {
 }
 
 // ——— gráficos de abertura: participação de mercado e trajetórias indexadas ———
-// Cores de série validadas (validate_palette.js): FSA azul, RIDAB verde-água; o vermelho da marca só destaca.
-const SERIE = { fsa: "#2a78d6", ridab: "#1baf7a" };
+// Cores de série: FSA azul, OCA violeta, RIDAB verde-água; o vermelho da marca só destaca.
+const SERIE = { fsa: "#2a78d6", oca: "#4a3aa7", ridab: "#1baf7a" };
 const CINZA_CONTEXTO = "#C3C2BC";
 const NOME_SERIE = {
   participacao_brasileira: "Participação brasileira", fomento_fsa: "Fomento FSA", renuncia_fiscal: "Renúncia fiscal",
@@ -322,8 +321,8 @@ function Participacao({ s }) {
           <text key={d.ano} x={x(d.ano)} y={H - 8} textAnchor="middle" fontFamily={FONTE_NUM} fontSize="12" fill={d.ano === lido.ano ? S.sinalTxt : S.mudo}>{d.ano}</text>
         ))}
         <line x1={x(lido.ano)} x2={x(lido.ano)} y1={T} y2={H - B} stroke={S.linha} strokeWidth="1" />
-        <polyline fill="none" stroke={SERIE.ridab} strokeWidth="2.5" strokeLinejoin="round" points={linha(fechados)} />
-        {pontos.some((d) => d.parcial) && <polyline fill="none" stroke={SERIE.ridab} strokeWidth="2.5" strokeDasharray="5 4" points={linha(pontos.slice(fechados.length - 1))} />}
+        <polyline fill="none" stroke={SERIE.oca} strokeWidth="2.5" strokeLinejoin="round" points={linha(fechados)} />
+        {pontos.some((d) => d.parcial) && <polyline fill="none" stroke={SERIE.oca} strokeWidth="2.5" strokeDasharray="5 4" points={linha(pontos.slice(fechados.length - 1))} />}
         {marca(min, `${fmtNum(min.valor, 1)}%`, "start")}
         {marca(ult, `${fmtNum(ult.valor, 1)}%`, "end", -10)}
         {pontos.map((d) => (
@@ -425,7 +424,7 @@ function Investimento() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24, fontFamily: FONTE_UI }}>
-      <TituloTela titulo="Investimento × público" sub="As séries abaixo foram compostas a partir dos contratos do Fundo Setorial do Audiovisual (FSA), dos dados de bilheteria da ANCINE e da base RIDAB, que reúne incentivo fiscal e exibição em salas. Cada gráfico mantém a sua unidade e a sua escala; ao sobrepor o cursor a um ano, são exibidos os valores de todas as séries naquele ano, o que permite comparar a evolução do fomento com a do mercado.">
+      <TituloTela titulo="Investimento × público" sub="As séries abaixo foram compostas a partir dos contratos do Fundo Setorial do Audiovisual (FSA), das séries de público e de salas publicadas pelo Observatório do Cinema e do Audiovisual (OCA/ANCINE) e da base RIDAB, que reúne incentivo fiscal e preço do ingresso. Cada gráfico mantém a sua unidade e a sua escala; ao sobrepor o cursor a um ano, são exibidos os valores de todas as séries naquele ano, o que permite comparar a evolução do fomento com a do mercado.">
         <SeletorMoeda moeda={moeda} aoMudar={setMoeda} />
       </TituloTela>
 
@@ -1418,7 +1417,7 @@ function Chaves() {
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "16px 40px" }}>
         {[["91,5%", "dos contratos do FSA até 2024 ganham o município da produtora, pelo CNPJ (4.094 de 4.473, base de novembro de 2026)."],
-          ["89,1%", "das obras com incentivo fiscal ganham o valor captado, pelo número SALIC (2.780 de 3.120)."]].map(([n, x]) => (
+          ["89,1%", "das obras com incentivo fiscal ganham o valor captado, pelo número SALIC (2.845 de 3.194, base de dezembro de 2026)."]].map(([n, x]) => (
           <div key={n} style={{ flex: "1 1 280px", display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={{ fontFamily: FONTE_NUM, fontSize: 30, fontWeight: 600, lineHeight: 1.05 }}>{n}</span>
             <span style={{ fontSize: 14.5, lineHeight: 1.45 }}>{x}</span>

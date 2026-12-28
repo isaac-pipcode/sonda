@@ -37,7 +37,7 @@ def _banco_ok() -> bool:
 
 
 # obras com vínculo ≥ 0,95 e lançamento em salas em qualquer das fontes
-N_FSA = 1178
+N_FSA = 1181
 
 precisa_banco = pytest.mark.skipif(not _banco_ok(), reason="Postgres indisponível")
 
@@ -55,7 +55,7 @@ def test_retorno_por_obra_bate_com_a_visao_pareada(D):
     """As obras com FSA da mesa são as de vw_serie_fomento_mercado."""
     r = mesa.recorte("obras", {"fomento": "fsa"}, D=D)
     assert r["total"] == N_FSA
-    assert r["titulo"] == "1.178 obras com fomento do FSA"
+    assert r["titulo"] == "1.181 obras com fomento do FSA"
     faixas = {f["base"]: f for f in r["faixas"]}
     assert faixas["Contratos do FSA"]["pct"] == 100.0
     assert faixas["Público por município e ano"]["estado"] == "fora"

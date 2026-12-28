@@ -106,15 +106,20 @@ ressalvas verificadas: `docs/RIDAB_INVENTARIO.md`.
 
 ## Séries anuais (o tempo como único eixo comum)
 
-`GET /api/series?de=2009&ate=2026&moeda=real|nominal` devolve cinco séries —
-fomento contratado (FSA), renúncia fiscal captada, público das obras brasileiras,
-salas abertas e preço médio do ingresso (RIDAB) — **cada uma na sua unidade e
+`GET /api/series?de=2009&ate=2026&moeda=real|nominal` devolve seis séries —
+fomento contratado (FSA); participação do filme brasileiro, público das obras
+brasileiras e salas em funcionamento (OCA/ANCINE); renúncia fiscal captada e preço
+médio do ingresso (RIDAB) — **cada uma na sua unidade e
 escala** (decisão 3: nada é somado nem indexado entre bases). Ano sem dado é
 `null`, nunca zero; cada série traz `cobertura`, `ressalvas` e o que ficou de
 fora (`extras`, ex.: projetos de renúncia sem data de aprovação). `real` aplica o
 fator IPCA do **ano do evento** (RIDAB/IBGE). A proveniência das duas bases vem
 lado a lado; os agregados do RIDAB são lidos uma vez por revisão (imutável).
 Núcleo em `sonda/series.py`, testável offline.
+
+Participação e salas são as publicadas nos anuários do OCA e ficam em
+`fato_mercado_salas_anual`. A cada novo anuário, acrescente o ano em
+`importar_series_oca.py`; o script recusa valores que não batam com o percentual impresso.
 
 `GET /api/territorio?moeda=real|nominal` devolve o fomento contratado do FSA e as
 salas de exibição **por UF da produtora proponente** (não do local da obra): as
@@ -169,7 +174,9 @@ O retorno da LAI passa a seguir a obra do seu contrato (`vw_retorno_contrato` tr
 por contrato).
 
 ```bash
+python importar_pontes_ancine.py                 # contrato × CPB e SALIC × CPB (conj. 11 e 10)
 python importar_contratos_fsa.py                 # baixa os CSV da ANCINE
+python importar_series_oca.py                    # público e salas por ano, dos anuários do OCA
 python importar_listagens_ancine.py --listagem LISTAGEM.xlsx --scb SCB.xlsx
 ```
 

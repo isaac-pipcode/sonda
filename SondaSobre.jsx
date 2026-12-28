@@ -34,9 +34,10 @@ const BASES = [
   ["Incentivo fiscal", "ANCINE, dados abertos, conjunto 10", "projetos de obras apoiados por mecanismos de incentivo, identificados pelo CPB"],
   ["Mapa Cultural", "plataforma pública de agentes e espaços culturais (coleta em preparação)", "agentes, espaços e eventos culturais por município"],
   ["Marcos legais e institucionais", "seleção e periodização de Lia Bahia; texto das normas obtido do Planalto e da Câmara dos Deputados", "leis, decretos, órgãos, fundos e programas federais do audiovisual, de 1932 a 2026"],
+  ["Público e salas por ano", "ANCINE, Observatório do Cinema e do Audiovisual, anuários estatísticos de 2018 e de 2025", "público total, público dos títulos brasileiros e salas em funcionamento, de 2009 a 2025"],
   ["Receitas do FSA", "Relatórios de Gestão do FSA (texto nativo e OCR)", "receitas anuais por fonte, de 2019 a 2024"],
   ["Retorno ao FSA por contrato", "ANCINE, resposta ao pedido de acesso à informação 01481.000708/2026-13", "retorno de cada contrato de investimento em longa-metragem, de 2016 a 2025"],
-  ["RIDAB", "repositório de terceiros com dados oficiais já tratados (ANCINE, IBGE), lido numa revisão fixada", "incentivo fiscal, salas, população e relatórios diários de exibição"],
+  ["RIDAB", "repositório de terceiros com dados oficiais já tratados (ANCINE, IBGE), lido numa revisão fixada", "valor captado por incentivo fiscal, preço do ingresso, correção pelo IPCA e relatórios diários de exibição"],
   ["Salas de exibição por município", "levantamento de salas e população por município", "salas, assentos e população de cada município com cinema"],
 ];
 

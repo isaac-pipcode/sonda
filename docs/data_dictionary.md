@@ -95,11 +95,11 @@ Idem consolidado por UF (subtotais validados por checksum).
 - **Fonte:** ANCINE (salas registradas; data de extração não documentada) + IBGE, Estimativas da População 2025 (SIDRA, tabela 6579)
 - **Cobertura:** atual, granularidade: UF
 
-## `fato_fomento_indireto`  (3.155 registros)
+## `fato_fomento_indireto`  (3.229 registros)
 
 Obras que receberam fomento INDIRETO (Lei do Audiovisual/Rouanet). ATENÇÃO: traz apenas CPB+SALIC, SEM valor captado.
 
-- **Fonte:** Dados Abertos ANCINE (conj. 10)
+- **Fonte:** Dados Abertos ANCINE — obras-nao-pub-brasileiras-fomento-indireto.csv · sha256 5373d7dfd6bdc793 · 2026-12-01
 - **Cobertura:** granularidade: obra (CPB)
 
 | Coluna | Descrição | Ressalva |
@@ -119,6 +119,18 @@ Filmes brasileiros lançados comercialmente em salas: direção, gênero, produt
 | `max_salas` | Maior número de salas em que o filme esteve em cartaz. | 'ND' na planilha = nulo. |
 | `publico` | Público acumulado no lançamento comercial. | Lançamentos de fim de ano podem ter só parte do público (ex.: O Agente Secreto, 2025). 'ND' na planilha = nulo. |
 | `uf_majoritaria` | UF da(s) produtora(s) majoritária(s), pelo endereço fiscal. | Mais de uma produtora: UFs separadas por barra, na ordem dos nomes. |
+
+## `fato_mercado_salas_anual`  (17 registros)
+
+Público total, público dos títulos brasileiros e salas em funcionamento no país, por ano de exibição, como publicados pelo OCA/ANCINE.
+
+- **Fonte:** Anuário Estatístico do Cinema Brasileiro 2018 (OCA/ANCINE), p. 12, até 2015; Anuário Estatístico do Audiovisual Brasileiro 2025 (OCA/ANCINE), p. 13, de 2016 em diante
+- **Cobertura:** 2009–2025, granularidade: ano
+
+| Coluna | Descrição | Ressalva |
+|---|---|---|
+| `publico_total` | Espectadores em salas no ano cinematográfico. | Até 2020 a ANCINE usa o SADIS (distribuidoras); desde 2021, o SCB (exibidores). |
+| `salas` | Salas em funcionamento no país. | Em 2020 a ANCINE registra 1.860 salas, efeito do fechamento na pandemia. |
 
 ## `fato_receita`  (66 registros)
 
@@ -146,11 +158,11 @@ Retorno ao FSA por contrato de investimento, de 01/01/2016 a 31/12/2025, informa
 | `n_contrato` | Nº do contrato de investimento no FSA (prefixos PR e DG). | Chave para ponte_contrato_cpb pelos dígitos (n_contrato_norm). |
 | `retorno` | Valor do retorno ao FSA do contrato, de 01/01/2016 a 31/12/2025 (R$ correntes). | Janela fixa: retornos anteriores a 2016 não entram. Contrato ausente da planilha = 'não consta', não zero comprovado. O pedido pedia 'até 31 dez 20…'; a ANCINE adotou 31/12/2025. |
 
-## `ponte_contrato_cpb`  (3.249 registros)
+## `ponte_contrato_cpb`  (3.387 registros)
 
 Elo entre o nº de contrato do FSA e o CPB da obra. Chave do cruzamento fomento×mercado.
 
-- **Fonte:** Dados Abertos ANCINE (conj. 11)
+- **Fonte:** Dados Abertos ANCINE — obras-nao-pub-brasileiras-investimento-fsa.csv · sha256 5be0ba37974b33e0 · 2026-12-01
 - **Cobertura:** granularidade: contrato × CPB (N:N)
 
 ## `vw_publico_fontes`  (3.276 registros)

@@ -351,7 +351,7 @@ def ridab_contratos_enriquecidos(limite: int = 50, pagina: int = 1):
 # ── séries anuais: o tempo como único eixo comum (incomensurabilidade) ────────
 @app.get("/api/series")
 def series_anuais(de: int = 2009, ate: int = 2026, moeda: str = "real"):
-    """Cinco séries anuais (FSA e RIDAB), cada uma na sua unidade e escala.
+    """Seis séries anuais (FSA, OCA/ANCINE e RIDAB), cada uma na sua unidade e escala.
 
     `moeda`: "real" (R$ de 2024) ou "nominal" (R$ correntes). Ano sem dado é
     nulo, nunca zero; cada série traz cobertura, ressalvas e o que ficou de fora.

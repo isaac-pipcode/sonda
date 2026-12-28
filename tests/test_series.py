@@ -18,6 +18,10 @@ def fontes(tmp_path):
     sq.executemany("INSERT INTO fato_bilheteria VALUES (?, ?, ?)",
                    [(2019, "2019-05-01", 2_000_000), (2020, "2020-03-01", 140_000), (2021, "2021-07-15", 1_000_000)])
 
+    sq.execute("CREATE TABLE fato_mercado_salas_anual (ano INTEGER, publico_total INTEGER, publico_brasileiro INTEGER, salas INTEGER)")
+    sq.executemany("INSERT INTO fato_mercado_salas_anual VALUES (?, ?, ?, ?)",
+                   [(2019, 177_719_156, 24_052_777, 3507), (2020, 39_437_397, 8_558_642, 1860)])
+
     d = duckdb.connect()
     d.execute(f"""COPY (SELECT * FROM (VALUES (2019, 4.31, 2.0), (2020, 4.52, 1.5), (2021, 10.06, 1.0))
         t(ano, ipca_pct, fator_real_2024)) TO '{tmp_path}/deflator_ipca.parquet' (FORMAT PARQUET)""")
@@ -26,15 +30,9 @@ def fontes(tmp_path):
         ('2019-06-01'::TIMESTAMP, 10000000.00::DECIMAL(38,2)),
         (NULL::TIMESTAMP, 5000000.00::DECIMAL(38,2))) t(data_pub_aprovacao_projeto, total_captado))
         TO '{tmp_path}/renuncia_fiscal.parquet' (FORMAT PARQUET)""")
-    d.execute(f"""COPY (SELECT * FROM (VALUES ('2019', 'ABERTA'), ('2019', 'ABERTA'), ('2019', 'FECHADA'),
-        ('2020', 'ABERTA'), ('2020', 'FECHADA TEMPORARIAMENTE')) t(ano, status))
-        TO '{tmp_path}/salas_exibicao_evolucao.parquet' (FORMAT PARQUET)""")
     # 2021 repete 2020: carry-forward do RIDAB, que não é dado.
     d.execute(f"""COPY (SELECT * FROM (VALUES (2019, 15.0, 21.0), (2020, 16.0, 20.0), (2021, 16.0, 20.0))
         t(ano, pmi_nominal, pmi_real_2024)) TO '{tmp_path}/preco_ingresso.parquet' (FORMAT PARQUET)""")
-    d.execute(f"""COPY (SELECT * FROM (VALUES ('B1', 2019, 30), ('E1', 2019, 70), ('B2', 2020, 5), ('E2', 2020, 95),
-        ('B3', 2021, 10), ('E3', 2021, 10)) t(cpb_roe, ano, publico))
-        TO '{tmp_path}/bilheteria_por_filme_ano.parquet' (FORMAT PARQUET)""")
     d.close()
     return sq, str(tmp_path)
 
@@ -89,11 +87,24 @@ def test_renuncia_declara_o_que_ficou_de_fora(fontes):
     assert any("sem data de aprovação" in r for r in s["renuncia_fiscal"]["ressalvas"])
 
 
-def test_salas_so_contam_status_aberta(fontes):
+def test_salas_e_participacao_vem_do_oca(fontes):
     sq, base = fontes
-    s = _por_id(series.calcular(2019, 2020, "real", fsa_con=sq, base=base))
-    assert _valor(s["salas_abertas"], 2019)["valor"] == 2
-    assert _valor(s["salas_abertas"], 2020)["valor"] == 1
+    s = _por_id(series.calcular(2018, 2021, "real", fsa_con=sq, base=base))
+    assert _valor(s["salas_abertas"], 2019)["valor"] == 3507
+    p = s["participacao_brasileira"]
+    assert (s["salas_abertas"]["base"], p["base"]) == ("oca", "oca")
+    assert _valor(p, 2019)["valor"] == pytest.approx(13.5)          # percentual impresso no anuário
+    assert _valor(p, 2020)["valor"] == pytest.approx(21.7)
+    assert _valor(p, 2018)["valor"] is None                         # sem dado: nulo
+    assert _valor(p, 2021)["valor"] is None                         # ano sem anuário não é estimado
+    assert p["extras"]["publico_total_mi"][2019] == pytest.approx(177.72)
+
+
+def test_renuncia_marca_como_parcial_o_ano_em_que_as_datas_terminam(fontes):
+    sq, base = fontes                                               # última aprovação: 01/06/2019
+    s = _por_id(series.calcular(2019, 2020, "real", fsa_con=sq, base=base))["renuncia_fiscal"]
+    assert _valor(s, 2019)["parcial"] is True
+    assert any("2019 é parcial" in r and "01/06/2019" in r for r in s["ressalvas"])
 
 
 def test_valor_repetido_do_ridab_e_omitido_e_declarado(fontes):
@@ -157,13 +168,3 @@ def test_rota_recusa_parametro_invalido_com_422(cliente, monkeypatch):
 
     monkeypatch.setattr(api.series_mod, "calcular", recusa)
     assert cliente.get("/api/series?de=2020&ate=2010").status_code == 422
-
-
-def test_participacao_do_filme_brasileiro_e_por_ano_de_exibicao(fontes):
-    sq, base = fontes
-    s = _por_id(series.calcular(2018, 2021, "real", fsa_con=sq, base=base))["participacao_brasileira"]
-    assert _valor(s, 2019)["valor"] == pytest.approx(30.0)          # 30 / (30 + 70)
-    assert _valor(s, 2020)["valor"] == pytest.approx(5.0)
-    assert _valor(s, 2018)["valor"] is None                         # sem dado: nulo
-    assert _valor(s, 2021)["parcial"] is True                       # último ano da revisão
-    assert s["extras"]["publico_total_mi"][2019] == pytest.approx(0.0)  # 100 espectadores = 0,0001 mi
